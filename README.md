@@ -2,7 +2,7 @@
 
 A Python + Flask news aggregator that collects headlines from **Times of India** RSS feeds, stores them in SQLite, optionally mirrors them to Google Sheets, and presents them in a fast, responsive editorial dashboard focused on India.
 
-The frontend is server-rendered with Jinja2 and progressively enhanced with vanilla JavaScript. It includes live search, category chips, publisher and sort filters, pagination, a light/dark theme, and an Indian banking-sector snapshot panel.
+The frontend is server-rendered with Jinja2 and progressively enhanced with vanilla JavaScript. It includes live search, category chips, pagination, a light/dark theme, and an Indian banking-sector snapshot panel.
 
 ---
 
@@ -19,7 +19,7 @@ The frontend is server-rendered with Jinja2 and progressively enhanced with vani
 - **Modern responsive UI** built with Bootstrap 5, custom CSS, and Bootstrap Icons:
   - Server-rendered first page for immediate content
   - Debounced live search
-  - Category chips, publisher and sort dropdowns (no region filter)
+  - Category chips for topic filtering (no region, publisher, or sort filter bar)
   - Smart pagination and empty/error states
   - Light/dark theme toggle with `localStorage` persistence
   - Indian banking snapshot cards (from the static curated dataset)

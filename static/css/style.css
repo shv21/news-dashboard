@@ -95,8 +95,7 @@ a {
 }
 
 a:focus-visible,
-button:focus-visible,
-.np-select:focus-visible {
+button:focus-visible {
     outline: 3px solid rgba(59, 130, 246, 0.55);
     outline-offset: 2px;
 }
@@ -638,56 +637,6 @@ button:focus-visible,
     color: var(--np-muted);
     font-size: 0.8rem;
     font-weight: 500;
-}
-
-.np-filters {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
-    gap: 0.85rem;
-    align-items: end;
-    background: var(--np-surface);
-    border: 1px solid var(--np-border);
-    border-radius: var(--np-radius);
-    padding: 0.95rem 1rem;
-    box-shadow: var(--np-shadow-sm);
-    margin-bottom: 1.4rem;
-}
-
-.np-filter label {
-    display: flex;
-    align-items: center;
-    gap: 0.38rem;
-    font-size: 0.67rem;
-    font-weight: 700;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--np-muted);
-    margin-bottom: 0.4rem;
-}
-
-.np-select {
-    background-color: var(--np-surface-2);
-    border: 1px solid var(--np-border);
-    color: var(--np-ink);
-    border-radius: 12px;
-    font-size: 0.86rem;
-    font-weight: 500;
-    padding: 0.55rem 2.1rem 0.55rem 0.85rem;
-    box-shadow: none !important;
-    cursor: pointer;
-}
-
-.np-select:hover {
-    border-color: var(--np-border-strong);
-}
-
-.np-select:focus {
-    border-color: var(--np-accent);
-    background-color: var(--np-surface);
-}
-
-.np-filter--action {
-    min-width: 108px;
 }
 
 /* --------------------------------------------------------------------------
@@ -1641,14 +1590,6 @@ button:focus-visible,
         border-radius: 22px;
     }
 
-    .np-filters {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .np-filter--action {
-        grid-column: span 2;
-    }
-
     .np-fin-summary {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -1660,14 +1601,6 @@ button:focus-visible,
 }
 
 @media (max-width: 575.98px) {
-    .np-filters {
-        grid-template-columns: 1fr;
-    }
-
-    .np-filter--action {
-        grid-column: auto;
-    }
-
     .np-card-footer {
         flex-wrap: wrap;
     }

@@ -93,30 +93,6 @@
             </div>
         </div>
 
-        <div class="np-filters" role="group" aria-label="News filters">
-            <div class="np-filter">
-                <label for="sourceSelect"><i class="bi bi-broadcast"></i> Publisher</label>
-                <select id="sourceSelect" class="form-select np-select">
-                    <option value="all" selected>All publishers</option>
-                    {% for src in sources %}
-                    <option value="{{ src.name }}">{{ src.name }} ({{ src.count }})</option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div class="np-filter np-filter--sort">
-                <label for="sortSelect"><i class="bi bi-sort-down"></i> Sort</label>
-                <select id="sortSelect" class="form-select np-select">
-                    <option value="newest" selected>Newest first</option>
-                    <option value="oldest">Oldest first</option>
-                </select>
-            </div>
-            <div class="np-filter np-filter--action">
-                <button id="resetFiltersBtn" class="btn np-btn-soft w-100" type="button" title="Reset all filters">
-                    <i class="bi bi-arrow-counterclockwise me-1"></i>Reset
-                </button>
-            </div>
-        </div>
-
         <!-- Server-rendered initial articles (progressively enhanced by JS) -->
         <div id="newsGrid" class="row g-4" aria-live="polite">
             {% if news %}
@@ -131,8 +107,8 @@
             <div class="np-empty-icon"><i class="bi bi-newspaper"></i></div>
             <h3 class="np-empty-title">No stories match those filters</h3>
             <p class="np-empty-text">
-                Try a different keyword, category, or publisher — or fetch the latest headlines to
-                refresh the newsroom.
+                Try a different keyword or category — or fetch the latest headlines to refresh
+                the newsroom.
             </p>
             <div class="d-flex flex-wrap justify-content-center gap-2">
                 <button id="emptyStateResetBtn" class="btn np-btn-soft" type="button">

@@ -9,7 +9,6 @@
 
     const API = {
         news: '/api/news',
-        sources: '/api/sources',
         stats: '/api/stats',
         financials: '/api/financials',
         scrape: '/api/scrape'
@@ -211,9 +210,6 @@
         const searchInput = byId('searchInput');
         const searchForm = byId('searchForm');
         const clearSearchBtn = byId('clearSearchBtn');
-        const sourceSelect = byId('sourceSelect');
-        const sortSelect = byId('sortSelect');
-        const resetFiltersBtn = byId('resetFiltersBtn');
         const emptyState = byId('emptyState');
         const emptyStateResetBtn = byId('emptyStateResetBtn');
         const emptyStateScrapeBtn = byId('emptyStateScrapeBtn');
@@ -226,14 +222,11 @@
         const state = {
             page: 1,
             limit: 9,
-            source: 'all',
             category: 'all',
             search: '',
-            sort: 'newest',
             totalItems: 0,
             totalPages: 0,
-            articles: [],
-            sources: []
+            articles: []
         };
 
         let requestSeq = 0;
@@ -245,25 +238,21 @@
         // -----------------------------------------------------------------
         function readUrlState() {
             const params = new URLSearchParams(window.location.search);
-            const keys = ['page', 'source', 'category', 'search', 'sort'];
+            const keys = ['page', 'category', 'search'];
             const hasAny = keys.some(function (key) { return params.has(key); });
             return {
                 hasAny: hasAny,
                 page: Math.max(1, parseInt(params.get('page') || '1', 10) || 1),
-                source: params.get('source') || 'all',
                 category: params.get('category') || 'all',
-                search: params.get('search') || '',
-                sort: params.get('sort') === 'oldest' ? 'oldest' : 'newest'
+                search: params.get('search') || ''
             };
         }
 
         function syncUrl() {
             const params = new URLSearchParams();
             if (state.page > 1) params.set('page', String(state.page));
-            if (state.source !== 'all') params.set('source', state.source);
             if (state.category !== 'all') params.set('category', state.category);
             if (state.search) params.set('search', state.search);
-            if (state.sort !== 'newest') params.set('sort', state.sort);
             const query = params.toString();
             const nextUrl = window.location.pathname + (query ? '?' + query : '') + (window.location.hash || '');
             try {
@@ -390,26 +379,6 @@
             if (sourcesEl && stats.total_sources != null) sourcesEl.textContent = Number(stats.total_sources).toLocaleString();
         }
 
-        function renderSourceOptions() {
-            if (!sourceSelect) return;
-            const current = state.source || 'all';
-            let html = '<option value="all">All publishers</option>';
-            state.sources.forEach(function (src) {
-                if (!src || !src.name) return;
-                html += `<option value="${escapeHtml(src.name)}">${escapeHtml(src.name)} (${Number(src.count) || 0})</option>`;
-            });
-            sourceSelect.innerHTML = html;
-            const exists = Array.prototype.some.call(sourceSelect.options, function (opt) {
-                return opt.value === current;
-            });
-            if (exists) {
-                sourceSelect.value = current;
-            } else {
-                state.source = 'all';
-                sourceSelect.value = 'all';
-            }
-        }
-
         function buildPageList(current, total) {
             const pages = [];
             if (total <= 7) {
@@ -485,18 +454,6 @@
         function applyStateToControls() {
             if (searchInput) searchInput.value = state.search;
             if (clearSearchBtn) clearSearchBtn.hidden = !state.search;
-            if (sortSelect) sortSelect.value = state.sort;
-            if (sourceSelect) {
-                const exists = Array.prototype.some.call(sourceSelect.options, function (opt) {
-                    return opt.value === state.source;
-                });
-                if (exists) {
-                    sourceSelect.value = state.source;
-                } else {
-                    state.source = 'all';
-                    sourceSelect.value = 'all';
-                }
-            }
             updateChips();
         }
 
@@ -512,10 +469,8 @@
             const params = new URLSearchParams();
             params.set('page', String(state.page));
             params.set('limit', String(state.limit));
-            if (state.source !== 'all') params.set('source', state.source);
             if (state.category !== 'all') params.set('category', state.category);
             if (state.search) params.set('search', state.search);
-            params.set('sort', state.sort);
 
             try {
                 const response = await fetch(`${API.news}?${params.toString()}`, {
@@ -549,20 +504,6 @@
                 renderError(err && err.message);
             } finally {
                 if (seq === requestSeq) setLoading(false);
-            }
-        }
-
-        async function loadSourcesList() {
-            try {
-                const response = await fetch(API.sources, { headers: { 'Accept': 'application/json' } });
-                const data = await response.json();
-                if (data && data.success && Array.isArray(data.sources)) {
-                    state.sources = data.sources;
-                    renderSourceOptions();
-                    applyStateToControls();
-                }
-            } catch (err) {
-                console.warn('Unable to refresh publishers list:', err);
             }
         }
 
@@ -709,13 +650,10 @@
         function resetFilters(announce) {
             clearTimeout(searchTimer);
             state.page = 1;
-            state.source = 'all';
             state.category = 'all';
             state.search = '';
-            state.sort = 'newest';
             applyStateToControls();
             loadNews();
-            loadFinancials();
             if (announce !== false) showToast('Filters cleared. Showing every story.', 'info');
         }
 
@@ -755,25 +693,6 @@
             });
         }
 
-        if (sourceSelect) {
-            sourceSelect.addEventListener('change', function (event) {
-                state.source = event.target.value;
-                state.page = 1;
-                loadNews();
-            });
-        }
-
-        if (sortSelect) {
-            sortSelect.addEventListener('change', function (event) {
-                state.sort = event.target.value;
-                state.page = 1;
-                loadNews();
-            });
-        }
-
-        if (resetFiltersBtn) {
-            resetFiltersBtn.addEventListener('click', function () { resetFilters(true); });
-        }
         if (emptyStateResetBtn) {
             emptyStateResetBtn.addEventListener('click', function () { resetFilters(true); });
         }
@@ -831,21 +750,17 @@
         const urlState = readUrlState();
 
         if (initialData) {
-            if (Array.isArray(initialData.sources)) state.sources = initialData.sources;
             state.limit = Number(initialData.limit) || state.limit;
             state.totalItems = Number(initialData.total_items) || 0;
             state.totalPages = Number(initialData.total_pages) || 0;
             state.articles = Array.isArray(initialData.news) ? initialData.news : [];
             if (initialData.stats) updateStats(initialData.stats);
-            renderSourceOptions();
         }
 
         if (urlState.hasAny) {
             state.page = urlState.page;
-            state.source = urlState.source;
             state.category = urlState.category;
             state.search = urlState.search;
-            state.sort = urlState.sort;
             applyStateToControls();
             loadNews();
         } else if (initialData) {
@@ -863,7 +778,7 @@
         return {
             refreshAfterScrape: async function () {
                 state.page = 1;
-                await Promise.allSettled([loadSourcesList(), refreshStats()]);
+                await Promise.allSettled([refreshStats()]);
                 await loadNews();
                 loadFinancials();
             }

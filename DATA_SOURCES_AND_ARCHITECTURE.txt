@@ -93,9 +93,9 @@ Errors:
   min 60). Set DISABLE_BACKGROUND_SCRAPER=1 to turn it off.
 - Frontend: base.html shared layout; index.html server-renders the first page
   and embeds initialData JSON. app.js handles live search (350 ms debounce),
-  category chips, publisher/sort filters (no region filter), pagination, Indian
-  markets panel, light/dark theme toggle, skeletons, empty/error states, and
-  toast messages. Filter state is synced to URL query parameters (page, source,
-  category, search, sort); legacy country params are ignored.
+  category chips, live search, pagination (no region/publisher/sort filter
+  bar), Indian markets panel, light/dark theme toggle, skeletons, empty/error
+  states, and toast messages. UI state is synced to URL query parameters
+  (page, category, search); legacy country/source/sort params are ignored.
 
 ================================================================================

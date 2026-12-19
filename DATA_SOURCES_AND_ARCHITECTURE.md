@@ -156,7 +156,7 @@ Frontend (templates/ + static/)
   • base.html shared layout; index.html server-renders first page
     and embeds initial hydration JSON
   • app.js fetches JSON with AbortController/race guards, renders cards,
-    skeleton loaders, category/publisher/sort filters, pagination,
+    skeleton loaders, category chips, search, pagination,
     Indian markets panel, theme toggle, toasts
 ```
 
@@ -170,7 +170,7 @@ Frontend (templates/ + static/)
 
 ### Viewer behavior
 
-- The homepage is server-rendered with the latest articles, so content is visible before JavaScript runs. `app.js` hydrates from the embedded `initialData` JSON and then handles filter/search/pagination updates through `/api/news`.
-- Search input is debounced (350 ms). Filter changes reset to page 1. URL query parameters (`page`, `source`, `category`, `search`, `sort`) are kept in sync for shareable state. Old `country` URL parameters are ignored by the UI.
+- The homepage is server-rendered with the latest articles, so content is visible before JavaScript runs. `app.js` hydrates from the embedded `initialData` JSON and then handles category/search/pagination updates through `/api/news`.
+- Search input is debounced (350 ms). Filter changes reset to page 1. URL query parameters (`page`, `category`, `search`) are kept in sync for shareable state. Legacy `country`, `source`, and `sort` URL parameters are ignored by the UI.
 - The Markets panel always loads the Indian banking snapshot (`/api/financials?country=IN`); there is no region selector.
-- The UI is India-focused: no region filter dropdown, no country badges on cards, and the hero shows an India edition stat.
+- The UI is India-focused and simplified: no region, publisher, or sort filter bar, no country badges on cards, and the hero shows an India edition stat.

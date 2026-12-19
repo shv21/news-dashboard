@@ -1,5 +1,4 @@
 {% extends "base.html" %}
-{% from "_macros.html" import country_flag %}
 
 {% block title %}{{ article.title }} — News Pulse{% endblock %}
 {% block meta_description %}{{ (article.summary or article.title)[:160] }}{% endblock %}
@@ -19,7 +18,6 @@
                     <div class="np-article-tags">
                         <span class="np-category np-category--solid" data-category="{{ article.category }}">{{ article.category }}</span>
                         <span class="np-source-pill"><i class="bi bi-broadcast me-1"></i>{{ article.source }}</span>
-                        <span class="np-source-pill"><i class="bi bi-geo-alt me-1"></i>{{ (article.country or 'US')|upper }}</span>
                     </div>
                     <h1 class="np-article-title">{{ article.title }}</h1>
                     <div class="np-article-meta">

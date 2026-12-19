@@ -12,7 +12,7 @@ from flask import Blueprint, Response, current_app, render_template, send_from_d
 from sqlalchemy import func
 
 from config import Config
-from database.database import db
+from database.database import db, seed_fallback_articles
 from database.models import News
 
 logger = logging.getLogger(__name__)
@@ -40,6 +40,14 @@ def index() -> Union[str, Response]:
     source_rows: List[Any] = []
     total_count: int = 0
     total_countries: int = 0
+
+    try:
+        # Serverless cold starts start with an empty database; populate it
+        # lazily on the first visit instead of rendering an empty newsroom.
+        if News.query.count() == 0:
+            seed_fallback_articles(current_app._get_current_object())
+    except Exception as exc:
+        logger.warning(f"Lazy seed check failed on dashboard view: {exc}")
 
     try:
         news_items = (

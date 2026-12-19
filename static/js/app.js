@@ -211,7 +211,6 @@
         const searchInput = byId('searchInput');
         const searchForm = byId('searchForm');
         const clearSearchBtn = byId('clearSearchBtn');
-        const countrySelect = byId('countrySelect');
         const sourceSelect = byId('sourceSelect');
         const sortSelect = byId('sortSelect');
         const resetFiltersBtn = byId('resetFiltersBtn');
@@ -228,7 +227,6 @@
             page: 1,
             limit: 9,
             source: 'all',
-            country: 'all',
             category: 'all',
             search: '',
             sort: 'newest',
@@ -247,13 +245,12 @@
         // -----------------------------------------------------------------
         function readUrlState() {
             const params = new URLSearchParams(window.location.search);
-            const keys = ['page', 'source', 'country', 'category', 'search', 'sort'];
+            const keys = ['page', 'source', 'category', 'search', 'sort'];
             const hasAny = keys.some(function (key) { return params.has(key); });
             return {
                 hasAny: hasAny,
                 page: Math.max(1, parseInt(params.get('page') || '1', 10) || 1),
                 source: params.get('source') || 'all',
-                country: params.get('country') || 'all',
                 category: params.get('category') || 'all',
                 search: params.get('search') || '',
                 sort: params.get('sort') === 'oldest' ? 'oldest' : 'newest'
@@ -264,7 +261,6 @@
             const params = new URLSearchParams();
             if (state.page > 1) params.set('page', String(state.page));
             if (state.source !== 'all') params.set('source', state.source);
-            if (state.country !== 'all') params.set('country', state.country);
             if (state.category !== 'all') params.set('category', state.category);
             if (state.search) params.set('search', state.search);
             if (state.sort !== 'newest') params.set('sort', state.sort);
@@ -283,7 +279,6 @@
             const sourceName = article.source || 'News Source';
             const summary = article.summary || 'No summary available for this story.';
             const category = article.category || 'General';
-            const country = String(article.country || 'US').toUpperCase();
             const articleUrl = article.article_url || '#';
             const fallback = `https://picsum.photos/seed/np-${encodeURIComponent(String(article.id != null ? article.id : title))}/800/520`;
             const imageUrl = article.image_url || fallback;
@@ -301,7 +296,6 @@
                                  onerror="this.onerror=null;this.src=this.dataset.fallback;"
                                  alt="" loading="lazy" decoding="async" class="np-card-img">
                             <span class="np-source-badge">${escapeHtml(sourceName)}</span>
-                            <span class="np-country-badge"><i class="bi bi-geo-alt"></i> ${escapeHtml(country)}</span>
                         </a>
                         <div class="np-card-body">
                             <div class="np-meta">
@@ -392,10 +386,8 @@
             if (!stats) return;
             const articlesEl = byId('statArticles');
             const sourcesEl = byId('statSources');
-            const countriesEl = byId('statCountries');
             if (articlesEl && stats.total_articles != null) articlesEl.textContent = Number(stats.total_articles).toLocaleString();
             if (sourcesEl && stats.total_sources != null) sourcesEl.textContent = Number(stats.total_sources).toLocaleString();
-            if (countriesEl && stats.total_countries != null) countriesEl.textContent = Number(stats.total_countries).toLocaleString();
         }
 
         function renderSourceOptions() {
@@ -493,7 +485,6 @@
         function applyStateToControls() {
             if (searchInput) searchInput.value = state.search;
             if (clearSearchBtn) clearSearchBtn.hidden = !state.search;
-            if (countrySelect) countrySelect.value = state.country;
             if (sortSelect) sortSelect.value = state.sort;
             if (sourceSelect) {
                 const exists = Array.prototype.some.call(sourceSelect.options, function (opt) {
@@ -522,7 +513,6 @@
             params.set('page', String(state.page));
             params.set('limit', String(state.limit));
             if (state.source !== 'all') params.set('source', state.source);
-            if (state.country !== 'all') params.set('country', state.country);
             if (state.category !== 'all') params.set('category', state.category);
             if (state.search) params.set('search', state.search);
             params.set('sort', state.sort);
@@ -625,7 +615,7 @@
             if (banks.length === 0) {
                 const finGrid = byId('financialsGrid');
                 if (finGrid) {
-                    finGrid.innerHTML = '<div class="np-fin-error">No banking institutions are tracked for this region.</div>';
+                    finGrid.innerHTML = '<div class="np-fin-error">No banking institutions are available right now.</div>';
                 }
                 return;
             }
@@ -671,7 +661,7 @@
             }).join('');
 
             if (updatedEl) {
-                updatedEl.textContent = `${data.country_name || 'Global'} · ${data.updated_at || ''}`;
+                updatedEl.textContent = `${data.country_name || 'India'} · ${data.updated_at || ''}`;
             }
         }
 
@@ -686,7 +676,7 @@
             if (showNotice) showToast('Refreshing banking snapshot…', 'info');
 
             try {
-                const response = await fetch(`${API.financials}?country=${encodeURIComponent(state.country)}`, {
+                const response = await fetch(`${API.financials}?country=IN`, {
                     headers: { 'Accept': 'application/json' }
                 });
                 let data = null;
@@ -720,7 +710,6 @@
             clearTimeout(searchTimer);
             state.page = 1;
             state.source = 'all';
-            state.country = 'all';
             state.category = 'all';
             state.search = '';
             state.sort = 'newest';
@@ -763,15 +752,6 @@
                 }
                 clearSearchBtn.hidden = true;
                 triggerSearch();
-            });
-        }
-
-        if (countrySelect) {
-            countrySelect.addEventListener('change', function (event) {
-                state.country = event.target.value;
-                state.page = 1;
-                loadNews();
-                loadFinancials();
             });
         }
 
@@ -863,7 +843,6 @@
         if (urlState.hasAny) {
             state.page = urlState.page;
             state.source = urlState.source;
-            state.country = urlState.country;
             state.category = urlState.category;
             state.search = urlState.search;
             state.sort = urlState.sort;

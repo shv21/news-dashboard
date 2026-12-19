@@ -89,6 +89,10 @@ def test_index_renders_dashboard_with_initial_data(client: FlaskClient) -> None:
     assert "../static/" not in html
     assert "127.0.0.1:5000" not in html
     assert "apiUrlInput" not in html
+    # India edition: region filter and country selector are removed.
+    assert 'id="countrySelect"' not in html
+    assert "All regions" not in html
+    assert "India edition" in html
 
 
 def test_article_detail_renders_related_articles(client: FlaskClient) -> None:

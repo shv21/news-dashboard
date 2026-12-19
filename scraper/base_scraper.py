@@ -5,6 +5,7 @@ extracting image links, handling network retries, and formatting articles.
 """
 
 from datetime import datetime
+import html
 import logging
 import time
 from typing import Any, Dict, List, Optional
@@ -159,14 +160,14 @@ class BaseNewsScraper:
 
         for entry in parsed_feed.entries:
             try:
-                title: str = getattr(entry, "title", "").strip()
+                title: str = html.unescape(getattr(entry, "title", "")).strip()
                 article_url: str = getattr(entry, "link", "").strip()
                 summary: str = getattr(entry, "summary", "").strip()
 
                 if not title or not article_url:
                     continue
 
-                summary_text: str = clean_html_text(summary)
+                summary_text: str = html.unescape(clean_html_text(summary)).strip()
                 pub_date: datetime = parse_datetime(entry)
                 image_url: str = self.extract_image_url(entry, summary, title)
 

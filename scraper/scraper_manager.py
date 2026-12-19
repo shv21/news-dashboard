@@ -14,7 +14,6 @@ from database.database import db
 from database.models import News
 from scraper.base_scraper import BaseNewsScraper
 from scraper.scraper_five import IndiaNewsScraper
-from scraper.scraper_one import BBCNewsScraper
 from services.google_sheets_service import GoogleSheetsService
 from utils import is_valid_url
 
@@ -28,21 +27,32 @@ class ScraperManager:
     _scrape_lock: threading.Lock = threading.Lock()
 
     def __init__(
-        self, sheets_service: Optional[GoogleSheetsService] = None
+        self,
+        sheets_service: Optional[GoogleSheetsService] = None,
+        validate_urls: Optional[bool] = None,
     ) -> None:
         """Initialize ScraperManager with registered scrapers and Google Sheets service.
 
         Args:
             sheets_service (Optional[GoogleSheetsService]): Optional injected
                 Google Sheets service instance (primarily for testing).
+            validate_urls (Optional[bool]): Override URL validation for this
+                manager. ``None`` uses ``Config.SCRAPER_VALIDATE_URLS``.
         """
+        # India edition: only Times of India is registered.
         self.scrapers: List[BaseNewsScraper] = [
-            BBCNewsScraper(),
             IndiaNewsScraper(),
         ]
         self.sheets_service: GoogleSheetsService = (
             sheets_service if sheets_service is not None else GoogleSheetsService()
         )
+        self.validate_urls: Optional[bool] = validate_urls
+
+    def _should_validate_urls(self) -> bool:
+        """Return whether URL reachability validation is enabled."""
+        if self.validate_urls is not None:
+            return self.validate_urls
+        return Config.SCRAPER_VALIDATE_URLS
 
     def validate_article_url(self, url: str) -> bool:
         """Verify whether an article URL is reachable via utility helper.
@@ -53,7 +63,7 @@ class ScraperManager:
         Returns:
             bool: True if reachable, False if HTTP 404/410.
         """
-        if not Config.SCRAPER_VALIDATE_URLS:
+        if not self._should_validate_urls():
             return True
         return is_valid_url(url)
 
@@ -99,7 +109,7 @@ class ScraperManager:
         if not candidates:
             return [], 0
 
-        if not Config.SCRAPER_VALIDATE_URLS:
+        if not self._should_validate_urls():
             return list(candidates), 0
 
         max_workers: int = max(1, min(Config.SCRAPER_VALIDATION_WORKERS, len(candidates)))
@@ -173,7 +183,7 @@ class ScraperManager:
                 summary=art_data.get("summary"),
                 image_url=art_data.get("image_url"),
                 article_url=art_data["article_url"],
-                country=art_data.get("country", "US"),
+                country=art_data.get("country", "IN"),
             )
             db.session.add(new_news)
             added_count += 1

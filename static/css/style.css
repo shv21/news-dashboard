@@ -642,7 +642,7 @@ button:focus-visible,
 
 .np-filters {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
     gap: 0.85rem;
     align-items: end;
     background: var(--np-surface);
@@ -734,8 +734,7 @@ button:focus-visible,
     transform: scale(1.06);
 }
 
-.np-source-badge,
-.np-country-badge {
+.np-source-badge {
     position: absolute;
     top: 0.8rem;
     display: inline-flex;
@@ -754,12 +753,6 @@ button:focus-visible,
     left: 0.8rem;
     background: rgba(15, 23, 42, 0.72);
     color: #fff;
-}
-
-.np-country-badge {
-    right: 0.8rem;
-    background: rgba(255, 255, 255, 0.92);
-    color: #0f172a;
 }
 
 .np-card-body {

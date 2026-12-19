@@ -6,19 +6,16 @@ This plain-text file is a mirror of DATA_SOURCES_AND_ARCHITECTURE.md.
 
 1. DATA SOURCES & SCRAPED WEBSITES
 --------------------------------------------------------------------------------
-Only two publishers are currently registered in ScraperManager and scraped:
+Only ONE publisher is currently registered in ScraperManager and scraped:
 
-1. BBC News (United Kingdom, country code UK)
-   - Feed URL: https://feeds.bbci.co.uk/news/rss.xml
-   - Method: RSS XML parsed via feedparser + BeautifulSoup HTML summary cleaning.
-
-2. Times of India (India, country code IN)
+1. Times of India (India, country code IN)
    - Feed URL: https://timesofindia.indiatimes.com/rssfeedstopstories.cms
-   - Method: RSS/Atom XML parsed via feedparser; top Indian and world headlines.
+   - Method: RSS/Atom XML parsed via feedparser; summaries cleaned with BeautifulSoup.
 
-Note: config.py still defines feed defaults for TechCrunch, The Verge, Wired,
-CBC/Global News, ABC Australia, DW Germany, and Japan Today, and legacy scraper
-modules remain under scraper/, but they are NOT registered or executed.
+Note: config.py still defines feed defaults for BBC News, TechCrunch, The Verge,
+Wired, CBC/Global News, ABC Australia, DW Germany, and Japan Today, and legacy
+scraper modules remain under scraper/, but they are NOT registered or executed.
+The site is an India edition.
 
 Fallback images:
 - When a feed item lacks an image, the UI uses a deterministic Picsum placeholder
@@ -26,7 +23,8 @@ Fallback images:
 
 Banking snapshot data:
 - The Markets section renders a curated static snapshot defined in
-  Config.FINANCIALS_BY_COUNTRY (IN, US, UK, CA, AU, DE, JP).
+  Config.FINANCIALS_BY_COUNTRY for IN, US, UK, CA, AU, DE, JP.
+- The dashboard requests /api/financials?country=IN (Indian banks).
 - It is NOT a live market data feed. Summary metrics are computed at request
   time by FinancialService; updated_at is the time the snapshot was served.
 
@@ -39,13 +37,15 @@ GET /api/news
     page      int     Page number, minimum 1 (default 1)
     limit     int     Page size, clamped to 1..60 (default 9)
     source    string  Substring match on publisher name
-    country   string  Country code: US, UK, IN, CA, AU, DE, JP
+    country   string  Optional API filter: IN, US, UK, CA, AU, DE, JP.
+                      The dashboard UI no longer exposes a region filter.
     category  string  Sports, Culture & Arts, Technology, Business, Politics,
                       General, or all (unknown values match zero rows)
     search/q  string  Case-insensitive substring match on title or summary
     sort      string  newest (default) or oldest
   Returns success, page, limit, total_items, total_pages, has_next, has_prev,
   and news (each item includes computed category).
+  If the database is empty, a throttled lazy seed scrape runs first.
 
 GET /api/news/<id>
   Returns one article or JSON 404.
@@ -61,6 +61,7 @@ GET /api/stats
 
 GET /api/financials?country=IN|US|UK|CA|AU|DE|JP|ALL
   Returns curated bank snapshot rows, summary metrics, and updated_at.
+  The dashboard uses country=IN.
 
 POST /api/scrape
   Triggers a scrape cycle immediately. Returns stats (total_extracted,
@@ -74,7 +75,7 @@ Errors:
 
 3. ARCHITECTURE & EXECUTION FLOW
 --------------------------------------------------------------------------------
-- Feedparser fetches RSS entries for BBC News and Times of India.
+- Feedparser fetches RSS entries from Times of India.
 - ScraperManager:
     * deduplicates by article_url (within batch and against SQLite)
     * validates URLs concurrently with ThreadPoolExecutor (HEAD; 404/410 skip)
@@ -83,13 +84,18 @@ Errors:
 - SQLite stores News rows (Flask-SQLAlchemy). Category is computed, not stored.
 - app.py create_app() sets up routes and database schema with NO network calls
   and NO background threads (safe for tests and serverless entrypoints).
-- Running `python app.py` starts an optional daemon thread that performs a scrape
-  cycle after a short delay and then hourly (SCRAPER_INTERVAL_SECONDS, min 60).
-  Set DISABLE_BACKGROUND_SCRAPER=1 to turn it off.
+- Lazy seed: homepage (/) and GET /api/news check for an empty database and run
+  seed_fallback_articles(), a throttled single scrape with URL validation off.
+  This lets fresh serverless instances (empty /tmp/news.db) show news on first
+  request. Skipped under TESTING; retries at most once every 30 seconds.
+- Running `python app.py` also starts an optional daemon thread that performs a
+  scrape cycle after a short delay and then hourly (SCRAPER_INTERVAL_SECONDS,
+  min 60). Set DISABLE_BACKGROUND_SCRAPER=1 to turn it off.
 - Frontend: base.html shared layout; index.html server-renders the first page
   and embeds initialData JSON. app.js handles live search (350 ms debounce),
-  category chips, region/publisher filters, sort, pagination, markets panel,
-  light/dark theme toggle, skeletons, empty/error states, and toast messages.
-  Filter state is synced to URL query parameters.
+  category chips, publisher/sort filters (no region filter), pagination, Indian
+  markets panel, light/dark theme toggle, skeletons, empty/error states, and
+  toast messages. Filter state is synced to URL query parameters (page, source,
+  category, search, sort); legacy country params are ignored.
 
 ================================================================================

@@ -10,9 +10,11 @@ from pathlib import Path
 import re
 import shutil
 import sqlite3
+import threading
+import time
 from typing import Optional
 
-from flask import Flask
+from flask import Flask, current_app, has_app_context
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import event
 from sqlalchemy.engine import Engine
@@ -23,6 +25,11 @@ logger = logging.getLogger(__name__)
 
 # Global SQLAlchemy database instance
 db: SQLAlchemy = SQLAlchemy()
+
+# Guards request-time fallback scraping on an empty database.
+_seed_lock: threading.Lock = threading.Lock()
+_last_seed_attempt: Optional[float] = None
+_SEED_RETRY_SECONDS: float = 30.0
 
 
 @event.listens_for(Engine, "connect")
@@ -127,15 +134,35 @@ def init_db(app: Flask) -> None:
             ) from create_err
 
 
-def seed_fallback_articles(app: Flask) -> None:
-    """Execute news scrapers to populate initial news articles if DB is empty.
+def seed_fallback_articles(app: Optional[Flask] = None) -> None:
+    """Populate an empty database with freshly scraped headlines.
 
-    Intended to be invoked explicitly at server startup (not at import time).
+    Intended to be called lazily from request handlers (or explicitly at
+    startup), never at import time. Attempts are throttled and non-blocking so
+    an unreachable feed cannot stall every request; tests are skipped.
 
     Args:
-        app (Flask): The Flask application instance.
+        app (Optional[Flask]): Flask application instance. Defaults to the
+            current application when called inside an app/request context.
     """
+    global _last_seed_attempt
+
+    if app is None:
+        if not has_app_context():
+            return
+        app = current_app._get_current_object()
+
     if app.config.get("TESTING"):
+        return
+
+    now: float = time.monotonic()
+    if (
+        _last_seed_attempt is not None
+        and now - _last_seed_attempt < _SEED_RETRY_SECONDS
+    ):
+        return
+
+    if not _seed_lock.acquire(blocking=False):
         return
 
     try:
@@ -143,11 +170,25 @@ def seed_fallback_articles(app: Flask) -> None:
         from scraper.scraper_manager import ScraperManager
 
         with app.app_context():
-            if News.query.count() == 0:
+            if News.query.count() > 0:
+                return
+            _last_seed_attempt = now
+            logger.info(
+                "Empty database detected. Running news scrapers for initial seed..."
+            )
+            # Skip per-URL HEAD checks for the first-request seed so cold starts
+            # and Vercel requests stay fast; manual/background cycles still use
+            # Config.SCRAPER_VALIDATE_URLS.
+            manager: ScraperManager = ScraperManager(validate_urls=False)
+            stats = manager.run_all_scrapers()
+            if stats.get("busy"):
+                logger.info("Initial seed skipped: a scrape cycle is already running.")
+            else:
                 logger.info(
-                    "Empty database detected. Running news scrapers for seed..."
+                    "Initial seed finished: "
+                    f"{stats.get('new_added', 0)} articles added."
                 )
-                manager: ScraperManager = ScraperManager()
-                manager.run_all_scrapers()
     except Exception as exc:
         logger.warning(f"Initial live article seed scraping failed: {exc}")
+    finally:
+        _seed_lock.release()

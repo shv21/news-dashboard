@@ -1,15 +1,14 @@
-# News Pulse — Global Newsroom Dashboard
+# News Pulse — India Newsroom Dashboard
 
-A Python + Flask news aggregator that collects headlines from **BBC News** and **Times of India** RSS feeds, stores them in SQLite, optionally mirrors them to Google Sheets, and presents them in a fast, responsive editorial dashboard.
+A Python + Flask news aggregator that collects headlines from **Times of India** RSS feeds, stores them in SQLite, optionally mirrors them to Google Sheets, and presents them in a fast, responsive editorial dashboard focused on India.
 
-The frontend is server-rendered with Jinja2 and progressively enhanced with vanilla JavaScript. It includes live search, category chips, region/publisher filters, sorting, pagination, a light/dark theme, and a banking-sector snapshot panel.
+The frontend is server-rendered with Jinja2 and progressively enhanced with vanilla JavaScript. It includes live search, category chips, publisher and sort filters, pagination, a light/dark theme, and an Indian banking-sector snapshot panel.
 
 ---
 
 ## Features
 
-- **RSS ingestion** from two registered publishers:
-  - BBC News (UK) — `https://feeds.bbci.co.uk/news/rss.xml`
+- **RSS ingestion** from one registered Indian publisher:
   - Times of India (IN) — `https://timesofindia.indiatimes.com/rssfeedstopstories.cms`
 - **Duplicate prevention** using unique article URLs, including in-batch deduplication.
 - **URL health checks** — unreachable links returning HTTP 404/410 are skipped; validation runs concurrently.
@@ -20,13 +19,14 @@ The frontend is server-rendered with Jinja2 and progressively enhanced with vani
 - **Modern responsive UI** built with Bootstrap 5, custom CSS, and Bootstrap Icons:
   - Server-rendered first page for immediate content
   - Debounced live search
-  - Category chips, region and publisher dropdowns, newest/oldest sort
+  - Category chips, publisher and sort dropdowns (no region filter)
   - Smart pagination and empty/error states
   - Light/dark theme toggle with `localStorage` persistence
-  - Banking snapshot cards synced to the selected region
+  - Indian banking snapshot cards (from the static curated dataset)
   - Toast notifications and loading skeletons
   - Article detail pages with publisher-related stories
   - Custom 404 and 500 pages
+- **Lazy cold-start seeding** — if the database is empty on the first request (for example, a fresh serverless instance), a throttled scrape runs automatically so headlines appear right away.
 - **No import-time side effects** — creating the app performs no network calls and starts no background threads. Safe for tests and serverless deploys.
 - **Test suite** using pytest covering API routes, views, models, utilities, scraper orchestration, financial services, and Google Sheets integration.
 
@@ -50,8 +50,8 @@ news-dashboard/
 ├── scraper/
 │   ├── base_scraper.py        # Shared scraper base class
 │   ├── scraper_manager.py     # Orchestration, dedup, concurrent validation, Sheets sync
-│   ├── scraper_one.py         # BBC News scraper
-│   ├── scraper_five.py        # Times of India scraper
+│   ├── scraper_one.py         # BBC News scraper (legacy, not registered)
+│   ├── scraper_five.py        # Times of India scraper (registered)
 │   └── ...                    # Additional legacy scraper modules (not registered)
 ├── services/
 │   ├── financial_service.py   # Banking snapshot metrics helpers
@@ -111,8 +111,9 @@ Startup behavior:
 
 1. The SQLite database (`data/news.db`) and tables are created if missing.
 2. When run via `python app.py`, a background daemon thread starts and runs a scrape cycle on startup and then hourly (`SCRAPER_INTERVAL_SECONDS`, default `3600`).
-3. Importing `app` or using the `create_app()` factory **does not** scrape the web or start threads. On serverless platforms (e.g. Vercel via `api/index.py`) only the web app is served; trigger ingestion manually through `POST /api/scrape` if desired.
-4. To run the local server without automatic scraping:
+3. Importing `app` or using the `create_app()` factory **does not** scrape the web or start threads. On serverless platforms (e.g. Vercel via `api/index.py`) only the web app is served.
+4. If the database is empty when the homepage or `/api/news` is requested, a throttled lazy scrape runs automatically (URL validation skipped for speed), so cold serverless instances and fresh deployments still show headlines.
+5. To run the local server without automatic background scraping:
 
 ```powershell
 $env:DISABLE_BACKGROUND_SCRAPER = "1"
@@ -152,7 +153,7 @@ Copy `.env.example` to `.env` (gitignored) and adjust as needed. All variables a
 | `/api/source/<source_name>` | `GET` | Paginated articles from a publisher name (substring match). |
 | `/api/sources` | `GET` | Publishers present in the database with article counts. |
 | `/api/stats` | `GET` | Newsroom totals: articles, sources, countries, latest publication timestamp. |
-| `/api/financials` | `GET` | Banking snapshot for `?country=IN|US|UK|CA|AU|DE|JP|ALL`. Values come from the curated `Config.FINANCIALS_BY_COUNTRY` dataset; `updated_at` reflects when the snapshot was served. |
+| `/api/financials` | `GET` | Banking snapshot for `?country=IN|US|UK|CA|AU|DE|JP|ALL` (dashboard uses `IN`). Values come from the curated `Config.FINANCIALS_BY_COUNTRY` dataset; `updated_at` reflects when the snapshot was served. |
 | `/api/scrape` | `POST` | Trigger a scrape cycle immediately. Returns HTTP `409` if a cycle is already running. |
 
 Unmatched `/api/*` paths and unsupported API methods return JSON errors; non-API routes render the custom HTML error pages.
@@ -194,14 +195,13 @@ Timestamps are naive UTC strings formatted as `YYYY-MM-DD HH:MM:SS`. The fronten
   "success": true,
   "message": "Scraping executed successfully.",
   "stats": {
-    "total_extracted": 60,
-    "new_added": 12,
-    "duplicates_skipped": 47,
-    "invalid_skipped": 1,
+    "total_extracted": 45,
+    "new_added": 45,
+    "duplicates_skipped": 0,
+    "invalid_skipped": 0,
     "errors": 0,
     "sources": {
-      "BBC News": {"extracted": 30, "added": 8, "duplicates": 22, "invalid": 0},
-      "Times of India": {"extracted": 30, "added": 4, "duplicates": 25, "invalid": 1}
+      "Times of India": {"extracted": 45, "added": 45, "duplicates": 0, "invalid": 0}
     }
   }
 }
@@ -228,7 +228,7 @@ The test suite uses in-memory SQLite databases and does not access the network. 
 
 ## Notes & Limitations
 
-- **Publishers**: only BBC News and Times of India are currently registered in `ScraperManager`. Extra legacy scraper modules remain in `scraper/` but are not wired in.
-- **Banking data**: the Markets section is a static, curated snapshot from `config.py`, not a live market feed.
+- **Publishers**: only Times of India is currently registered in `ScraperManager` (India edition). Extra legacy scraper modules, including BBC News, remain in `scraper/` but are not wired in. The `/api/news` `country` filter is kept for API compatibility; the dashboard itself no longer shows a region filter.
+- **Banking data**: the Markets section is a static, curated Indian banking snapshot from `config.py`, not a live market feed.
 - **Categorization** is keyword/URL based and intentionally lightweight; stories covering multiple topics are assigned to the first matching category in rule order (Sports → Culture & Arts → Technology → Business → Politics → General).
 - **Google Sheets sync** is best-effort and never blocks or fails a scrape cycle.

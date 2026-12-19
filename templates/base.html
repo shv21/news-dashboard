@@ -3,10 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="{% block meta_description %}News Pulse aggregates the latest headlines from trusted global publishers into one clean, fast newsroom dashboard.{% endblock %}">
+    <meta name="description" content="{% block meta_description %}News Pulse aggregates the latest headlines from trusted Indian publishers into one clean, fast newsroom dashboard.{% endblock %}">
     <meta name="theme-color" content="#0b1220">
     <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
-    <title>{% block title %}News Pulse — Global Newsroom{% endblock %}</title>
+    <title>{% block title %}News Pulse — India Newsroom{% endblock %}</title>
 
     <!-- Apply saved color theme before first paint to avoid flash -->
     <script>
@@ -29,7 +29,7 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 
     <!-- App styles -->
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=3">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=4">
     {% block extra_css %}{% endblock %}
 </head>
 <body class="np-body">
@@ -42,7 +42,7 @@
                 <span class="brand-mark" aria-hidden="true"><i class="bi bi-broadcast-pin"></i></span>
                 <span class="brand-text">
                     <span class="brand-name">News<span>Pulse</span></span>
-                    <span class="brand-tag">Global newsroom</span>
+                    <span class="brand-tag">India edition</span>
                 </span>
             </a>
 
@@ -92,11 +92,11 @@
                         <span class="brand-mark" aria-hidden="true"><i class="bi bi-broadcast-pin"></i></span>
                         <span class="brand-text">
                             <span class="brand-name">News<span>Pulse</span></span>
-                            <span class="brand-tag">Global newsroom</span>
+                            <span class="brand-tag">India edition</span>
                         </span>
                     </a>
                     <p class="np-footer-blurb">
-                        A clean, real-time view of the stories shaping the world, automatically
+                        A clean, real-time view of the stories shaping India, automatically
                         collected from trusted publishers and organized for quick reading.
                     </p>
                 </div>
@@ -136,7 +136,7 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="{{ url_for('static', filename='js/app.js') }}?v=3"></script>
+    <script src="{{ url_for('static', filename='js/app.js') }}?v=4"></script>
     {% block extra_js %}{% endblock %}
 </body>
 </html>

@@ -1,13 +1,4 @@
 {# Reusable UI macros for News Pulse #}
-{% set COUNTRY_FLAGS = {
-    'US': '🇺🇸', 'UK': '🇬🇧', 'IN': '🇮🇳', 'CA': '🇨🇦',
-    'AU': '🇦🇺', 'DE': '🇩🇪', 'JP': '🇯🇵'
-} %}
-
-{% macro country_flag(country) -%}
-    {%- set code = (country or 'US')|upper -%}
-    {{ COUNTRY_FLAGS.get(code, '🌍') }}
-{%- endmacro %}
 
 {% macro article_card(article) %}
     {% set img_fallback = 'https://picsum.photos/seed/np-' ~ article.id ~ '/800/520' %}
@@ -21,9 +12,6 @@
                      onerror="this.onerror=null;this.src=this.dataset.fallback;"
                      alt="" loading="lazy" decoding="async" class="np-card-img">
                 <span class="np-source-badge">{{ article.source }}</span>
-                <span class="np-country-badge">
-                    <i class="bi bi-geo-alt"></i> {{ (article.country or 'US')|upper }}
-                </span>
             </a>
             <div class="np-card-body">
                 <div class="np-meta">

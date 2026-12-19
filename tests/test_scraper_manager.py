@@ -74,6 +74,12 @@ def _no_validation(monkeypatch: pytest.MonkeyPatch, invalid_urls: set) -> Iterat
     yield
 
 
+def test_default_scrapers_india_only(app: Flask) -> None:
+    """Only the Times of India scraper is registered for the India edition."""
+    manager = ScraperManager(sheets_service=_FakeSheets())
+    assert [scraper.SOURCE_NAME for scraper in manager.scrapers] == ["Times of India"]
+
+
 def test_process_articles_dedup_and_validation(app: Flask, monkeypatch: pytest.MonkeyPatch) -> None:
     """In-batch duplicates, existing rows, and unreachable URLs are skipped."""
     existing = News(

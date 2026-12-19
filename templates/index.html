@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% from "_macros.html" import article_card, country_flag as flag_for_country %}
+{% from "_macros.html" import article_card %}
 {% set active_page = 'home' %}
 
-{% block title %}News Pulse — Global Newsroom{% endblock %}
+{% block title %}News Pulse — India Newsroom{% endblock %}
 
 {% block content %}
 <div class="container np-container">
@@ -16,15 +16,15 @@
             <div class="col-lg-8">
                 <span class="np-eyebrow">
                     <span class="np-live-dot" aria-hidden="true"></span>
-                    Live newsroom &middot; updated automatically
+                    Live newsroom &middot; India edition
                 </span>
                 <h1 class="np-hero-title" id="heroHeading">
                     Stay ahead of the story,<br>
                     <em>beautifully distilled.</em>
                 </h1>
                 <p class="np-hero-subtitle">
-                    Breaking headlines from trusted publishers around the world, gathered in one
-                    calm, fast, and readable place.
+                    Breaking headlines from India's leading publishers, gathered in one calm,
+                    fast, and readable place.
                 </p>
 
                 <form class="np-search" id="searchForm" role="search" onsubmit="return false;">
@@ -64,8 +64,8 @@
                             <span class="np-stat-label">Publishers</span>
                         </div>
                         <div class="np-stat">
-                            <span class="np-stat-value" id="statCountries">{{ initial_data.stats.total_countries }}</span>
-                            <span class="np-stat-label">Countries</span>
+                            <span class="np-stat-value">India</span>
+                            <span class="np-stat-label">Edition</span>
                         </div>
                         <div class="np-stat">
                             <span class="np-stat-value"><i class="bi bi-lightning-charge-fill"></i></span>
@@ -94,19 +94,6 @@
         </div>
 
         <div class="np-filters" role="group" aria-label="News filters">
-            <div class="np-filter">
-                <label for="countrySelect"><i class="bi bi-globe2"></i> Region</label>
-                <select id="countrySelect" class="form-select np-select">
-                    <option value="all" selected>All regions</option>
-                    <option value="US">United States (US)</option>
-                    <option value="UK">United Kingdom (UK)</option>
-                    <option value="IN">India (IN)</option>
-                    <option value="CA">Canada (CA)</option>
-                    <option value="AU">Australia (AU)</option>
-                    <option value="DE">Germany (DE)</option>
-                    <option value="JP">Japan (JP)</option>
-                </select>
-            </div>
             <div class="np-filter">
                 <label for="sourceSelect"><i class="bi bi-broadcast"></i> Publisher</label>
                 <select id="sourceSelect" class="form-select np-select">
@@ -144,7 +131,7 @@
             <div class="np-empty-icon"><i class="bi bi-newspaper"></i></div>
             <h3 class="np-empty-title">No stories match those filters</h3>
             <p class="np-empty-text">
-                Try a different keyword, region, or publisher — or fetch the latest headlines to
+                Try a different keyword, category, or publisher — or fetch the latest headlines to
                 refresh the newsroom.
             </p>
             <div class="d-flex flex-wrap justify-content-center gap-2">
@@ -169,7 +156,7 @@
             <div>
                 <span class="np-eyebrow np-eyebrow--light">Markets</span>
                 <h2 class="np-section-title" id="marketsHeading">Banking sector snapshot</h2>
-                <p class="np-section-subtitle">Key institutions across tracked regions, synced with your region filter.</p>
+                <p class="np-section-subtitle">Key Indian banking institutions, refreshed with every snapshot.</p>
             </div>
             <div class="np-results-meta">
                 <span class="np-updated" id="financialsUpdatedAt"></span>

@@ -8,12 +8,12 @@ from datetime import datetime, timezone
 import logging
 from typing import Any, Dict, List, Optional, Tuple
 
-from flask import Blueprint, Response, jsonify, request
+from flask import Blueprint, Response, current_app, jsonify, request
 from sqlalchemy import and_, func, not_, or_, true
 from sqlalchemy.sql.elements import ColumnElement
 
 from config import Config
-from database.database import db
+from database.database import db, seed_fallback_articles
 from database.models import News
 from scraper.scraper_manager import ScraperManager
 from services.financial_service import FinancialService
@@ -193,6 +193,10 @@ def get_all_news() -> Tuple[Response, int]:
             or request.args.get("q", None, type=str)
         )
         sort_order: str = request.args.get("sort", "newest", type=str)
+
+        # Populate a cold/empty database so clients do not receive an empty feed.
+        if News.query.count() == 0:
+            seed_fallback_articles(current_app._get_current_object())
 
         query = _build_filtered_news_query(
             source=source,

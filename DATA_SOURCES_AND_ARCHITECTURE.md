@@ -1,21 +1,20 @@
 # News Pulse — Data Sources, APIs & Architecture
 
-This document describes where News Pulse gets its data, which endpoints it exposes, and how the system fits together.
+This document describes where News Pulse gets its data, which endpoints it exposes, and how the system fits together. The site is currently an **India edition** focused on Times of India headlines.
 
 ---
 
 ## 1. Data Sources
 
-### Active scrapers
+### Active scraper
 
-Only the following publishers are registered in `ScraperManager` and executed during scrape cycles:
+Only the following publisher is registered in `ScraperManager` and executed during scrape cycles:
 
 | Source | Country | Feed URL | Notes |
 | :--- | :--- | :--- | :--- |
-| **BBC News** | UK | `https://feeds.bbci.co.uk/news/rss.xml` | RSS parsed with `feedparser`; summaries cleaned with BeautifulSoup. |
-| **Times of India** | IN | `https://timesofindia.indiatimes.com/rssfeedstopstories.cms` | RSS parsed with `feedparser`; English-language Indian and world headlines. |
+| **Times of India** | IN | `https://timesofindia.indiatimes.com/rssfeedstopstories.cms` | RSS parsed with `feedparser`; summaries cleaned with BeautifulSoup. |
 
-`config.py` also defines RSS URL defaults for TechCrunch, The Verge, Wired, CBC/Global News, ABC Australia, DW, and Japan Today, and legacy scraper modules exist under `scraper/`. Those publishers are **not** currently registered in `ScraperManager`, so they are not scraped.
+`config.py` also still defines RSS URL defaults for BBC News, TechCrunch, The Verge, Wired, CBC/Global News, ABC Australia, DW, and Japan Today, and legacy scraper modules exist under `scraper/`. Those publishers are **not** registered in `ScraperManager`, so they are not scraped.
 
 ### Fallback images
 
@@ -24,7 +23,7 @@ Only the following publishers are registered in `ScraperManager` and executed du
 
 ### Banking snapshot data
 
-The Markets section uses a **curated static snapshot** defined in `Config.FINANCIALS_BY_COUNTRY` for IN, US, UK, CA, AU, DE, and JP. It is not a live market feed. The API computes summary metrics (average daily move, gainers, average CET1 ratio) on the fly via `FinancialService`.
+The Markets section uses a **curated static snapshot** defined in `Config.FINANCIALS_BY_COUNTRY`. The dashboard requests `GET /api/financials?country=IN` and shows the Indian banking dataset. Other country datasets remain available through the API for `US`, `UK`, `CA`, `AU`, `DE`, `JP`, and `ALL`, but all are static curated values, not a live market feed. The API computes summary metrics (average daily move, gainers, average CET1 ratio) on the fly via `FinancialService`.
 
 ---
 
@@ -34,14 +33,14 @@ All endpoints live under `routes/api.py` with prefix `/api`. Timestamps are naiv
 
 ### `GET /api/news`
 
-Paginated articles.
+Paginated articles. If the database is empty, the request first runs a throttled lazy seed scrape so cold/serverless instances return headlines instead of an empty list.
 
 | Parameter | Type | Description |
 | :--- | :--- | :--- |
 | `page` | int | Page number, clamped to minimum 1 (default 1) |
 | `limit` | int | Page size, clamped to 1–60 (default `ITEMS_PER_PAGE`, normally 9) |
 | `source` | string | Substring match on publisher name (case-insensitive) |
-| `country` | string | Exact 2-letter country code (`US`, `UK`, `IN`, `CA`, `AU`, `DE`, `JP`) |
+| `country` | string | Optional API filter: exact 2-letter code (`IN`, `US`, `UK`, `CA`, `AU`, `DE`, `JP`). The UI no longer exposes this filter. |
 | `category` | string | `Sports`, `Culture & Arts`, `Technology`, `Business`, `Politics`, `General`, or `all`. Unknown values match zero rows. |
 | `search` / `q` | string | Case-insensitive substring match against title or summary |
 | `sort` | string | `newest` (default) or `oldest` |
@@ -63,12 +62,12 @@ Example response:
     {
       "id": 1,
       "title": "Example Headline",
-      "source": "BBC News",
+      "source": "Times of India",
       "published_date": "2026-08-05 14:00:00",
       "summary": "Cleaned article text excerpt...",
       "image_url": "https://example.com/image.jpg",
-      "article_url": "https://www.bbc.com/news/articles/example",
-      "country": "UK",
+      "article_url": "https://timesofindia.indiatimes.com/...",
+      "country": "IN",
       "category": "Business",
       "created_at": "2026-08-05 14:05:00"
     }
@@ -89,7 +88,7 @@ Paginated articles for a publisher (substring match). Accepts `page` and `limit`
 Lists publishers present in the database with counts, ordered by count descending:
 
 ```json
-{"success": true, "sources": [{"name": "BBC News", "count": 30}, {"name": "Times of India", "count": 28}]}
+{"success": true, "sources": [{"name": "Times of India", "count": 45}]}
 ```
 
 ### `GET /api/stats`
@@ -100,9 +99,9 @@ Returns dashboard totals:
 {
   "success": true,
   "stats": {
-    "total_articles": 58,
-    "total_sources": 2,
-    "total_countries": 2,
+    "total_articles": 45,
+    "total_sources": 1,
+    "total_countries": 1,
     "latest_published": "2026-08-05 14:00:00"
   }
 }
@@ -110,7 +109,7 @@ Returns dashboard totals:
 
 ### `GET /api/financials`
 
-Query parameter `country` accepts `IN`, `US`, `UK`, `CA`, `AU`, `DE`, `JP`, or `ALL` (default). Returns bank snapshot rows, summary metrics, and `updated_at` (the time the snapshot was served, UTC). Data comes from `config.py`, not a live market feed.
+Query parameter `country` accepts `IN` (used by the dashboard), `US`, `UK`, `CA`, `AU`, `DE`, `JP`, or `ALL` (default). Returns bank snapshot rows, summary metrics, and `updated_at` (the time the snapshot was served, UTC). Data comes from `config.py`, not a live market feed.
 
 ### `POST /api/scrape`
 
@@ -120,6 +119,7 @@ Triggers a scrape cycle immediately using `ScraperManager.run_all_scrapers()`.
 - Already running `409`: `{"success": false, "error": "A scrape cycle is already running..."}`. A process-wide lock prevents overlapping cycles.
 - Duplicate URLs (existing in DB or repeated within a batch) are skipped.
 - When URL validation is enabled (`SCRAPER_VALIDATE_URLS=1`), candidate URLs are checked concurrently with HTTP HEAD; 404/410 responses are skipped as invalid. Network timeouts do not discard live items.
+- The automatic first-request lazy seed skips URL validation to keep cold starts fast.
 
 ### Error responses
 
@@ -133,16 +133,16 @@ Triggers a scrape cycle immediately using `ScraperManager.run_all_scrapers()`.
 ## 3. Architecture & Request Flow
 
 ```
-External RSS feeds (BBC News, Times of India)
+External RSS feed (Times of India)
         │  feedparser + requests
         ▼
-ScraperManager ── runs registered scrapers
+ScraperManager ── runs registered scraper(s)
         │  • in-batch + DB dedup (unique article_url)
         │  • concurrent URL validation (ThreadPoolExecutor)
         │  • process-wide scrape lock (409 on overlap)
         │  • optional Google Sheets sync (non-blocking)
         ▼
-SQLite (Flask-SQLAlchemy)  data/news.db
+SQLite (Flask-SQLAlchemy)  data/news.db (or /tmp/news.db on Vercel)
   News(id, title, source, published_date, summary,
        image_url, article_url UNIQUE, country, created_at)
   category is computed by utils.classify_category (not stored)
@@ -156,18 +156,21 @@ Frontend (templates/ + static/)
   • base.html shared layout; index.html server-renders first page
     and embeds initial hydration JSON
   • app.js fetches JSON with AbortController/race guards, renders cards,
-    skeleton loaders, filters, pagination, markets panel, theme, toasts
+    skeleton loaders, category/publisher/sort filters, pagination,
+    Indian markets panel, theme toggle, toasts
 ```
 
-### Startup & background scraping
+### Startup, lazy seeding & background scraping
 
 - `create_app()` in `app.py` configures routes and initializes the schema only. It makes **no network requests** and starts **no threads** — safe for tests, WSGI servers, and Vercel (`api/index.py` exports `app = create_app()`).
-- Running `python app.py` starts an optional daemon thread (after a short 2-second delay) that runs a scrape cycle and then sleeps `SCRAPER_INTERVAL_SECONDS` (minimum 60 s, default 3600 s) between cycles.
-- Disable that thread with `DISABLE_BACKGROUND_SCRAPER=1` for offline development or when triggering ingestion manually.
+- **Lazy seed:** the homepage (`/`) and `GET /api/news` check whether the database is empty. If so, they call `seed_fallback_articles()`, which runs one throttled scrape cycle with URL validation disabled. This makes fresh serverless instances (which start with an empty `/tmp/news.db`) show news on the first request. The seed is skipped under `TESTING` and retries at most once every 30 seconds.
+- Running `python app.py` also starts an optional daemon thread (after a short 2-second delay) that runs a scrape cycle and then sleeps `SCRAPER_INTERVAL_SECONDS` (minimum 60 s, default 3600 s) between cycles.
+- Disable that thread with `DISABLE_BACKGROUND_SCRAPER=1` for offline development or when relying on lazy seeding / manual ingestion.
 - `FLASK_DEBUG=1` enables debug mode; the scraper thread is then started only in the reloader child process.
 
 ### Viewer behavior
 
 - The homepage is server-rendered with the latest articles, so content is visible before JavaScript runs. `app.js` hydrates from the embedded `initialData` JSON and then handles filter/search/pagination updates through `/api/news`.
-- Search input is debounced (350 ms). Filter changes reset to page 1. URL query parameters (`page`, `source`, `country`, `category`, `search`, `sort`) are kept in sync for shareable state.
-- Region selection also refreshes `/api/financials?country=...` for the Markets section.
+- Search input is debounced (350 ms). Filter changes reset to page 1. URL query parameters (`page`, `source`, `category`, `search`, `sort`) are kept in sync for shareable state. Old `country` URL parameters are ignored by the UI.
+- The Markets panel always loads the Indian banking snapshot (`/api/financials?country=IN`); there is no region selector.
+- The UI is India-focused: no region filter dropdown, no country badges on cards, and the hero shows an India edition stat.

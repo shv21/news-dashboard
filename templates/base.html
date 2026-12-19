@@ -43,32 +43,6 @@
         </button>
     </div>
 
-    <!-- ============ Sidebar Navigation ============ -->
-    <aside class="np-sidebar" id="npSidebar" aria-label="Main navigation">
-        <div class="brand-area mb-3">
-            <a href="{{ url_for('views.index') }}" class="d-flex align-items-center gap-2 text-white text-decoration-none">
-                <span class="brand-mark" aria-hidden="true"><i class="bi bi-broadcast-pin"></i></span>
-                <span class="brand-text">
-                    <span class="brand-name">News<span>Pulse</span></span>
-                    <span class="brand-tag">India edition</span>
-                </span>
-            </a>
-        </div>
-
-        <nav class="np-sidebar-nav">
-            <a class="nav-link active" href="{{ url_for('views.index') }}#top-stories">
-                <i class="bi bi-newspaper me-2"></i>Top Stories
-            </a>
-            <a class="nav-link" href="{{ url_for('views.index') }}#markets">
-                <i class="bi bi-graph-up-arrow me-2"></i>Markets
-            </a>
-        </nav>
-
-        <div class="np-sidebar-footer">
-            <a class="nav-link small-text" href="{{ url_for('views.index') }}#top-stories">Skip to top</a>
-        </div>
-    </aside>
-
     <!-- ============ Main Content ============ -->
     <main id="mainContent" class="np-main">
         {% block content %}{% endblock %}

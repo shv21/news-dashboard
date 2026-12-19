@@ -1,7 +1,6 @@
 /* ==========================================================================
-   News Pulse — Human-Crafted Dashboard UI
-   Carefully designed with attention to hierarchy, spacing, and visual weight.
-   No auto-generated effects — every shadow, radius, and color was chosen purposefully.
+   News Pulse — Clean News Dashboard (No Sidebar)
+   Streamlined layout focused on reading news comfortably.
    ========================================================================== */
 
 :root {
@@ -18,22 +17,17 @@
     --np-border: #d1d1d6;
     --np-border-strong: #a0a0a6;
 
-    --np-primary: #522d8c;              /* Deep, warm purple — human-chosen, not neon */
+    --np-primary: #522d8c;
     --np-primary-hover: #3d246e;
     --np-primary-soft: rgba(82, 45, 140, 0.12);
 
-    --np-accent: #d0021b;               /* Strong accent — used sparingly */
+    --np-accent: #d0021b;
     --np-accent-soft: rgba(208, 2, 27, 0.10);
 
     --np-success: #31a55e;
     --np-success-soft: rgba(49, 165, 94, 0.12);
 
     --np-danger: #ea4335;
-
-    --np-nav-bg: #522d8c;
-    --np-nav-link: #f2f2f7;
-    --np-nav-link-active: #ffffff;
-    --np-nav-shadow: 0 2px 10px -2px rgba(82, 45, 140, 0.3);
 
     --np-radius: 16px;
     --np-radius-sm: 12px;
@@ -54,7 +48,7 @@
     --np-border: #3a3a3c;
     --np-border-strong: #2c2c2e;
 
-    --np-primary: #a777f5;              /* Purple adjusted for dark mode */
+    --np-primary: #a777f5;
     --np-primary-hover: #8951e4;
     --np-primary-soft: rgba(167, 119, 245, 0.14);
 
@@ -65,11 +59,6 @@
     --np-success-soft: rgba(63, 185, 80, 0.14);
 
     --np-danger: #f87171;
-
-    --np-nav-bg: #1c1c1e;
-    --np-nav-link: #86868b;
-    --np-nav-link-active: #ffffff;
-    --np-nav-shadow: 0 2px 10px -2px rgba(0, 0, 0, 0.4);
 }
 
 html {
@@ -88,141 +77,12 @@ body.np-body {
 }
 
 /* ==========================================================================
-   Sidebar Navigation
-   ========================================================================== */
-.np-sidebar {
-    width: 300px;
-    flex-shrink: 0;
-    background: var(--np-primary);
-    color: var(--np-nav-link);
-    height: 100vh;
-    position: fixed;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    box-shadow: var(--np-nav-shadow);
-    z-index: 100;
-    display: flex;
-    flex-direction: column;
-    padding: 2rem 1.5rem;
-    transition: transform 0.2s ease;
-}
-
-.np-sidebar.collapsed {
-    transform: translateX(-100%);
-}
-
-.np-sidebar .brand-area {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 2rem;
-    padding-bottom: 1rem;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.15);
-}
-
-.np-sidebar .logo {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-}
-
-.np-sidebar .logo i {
-    font-size: 1.25rem;
-}
-
-.np-sidebar .brand-text .brand-name {
-    font-family: var(--font-display);
-    font-size: 1.2rem;
-    font-weight: 700;
-    color: #fff;
-    letter-spacing: -0.02em;
-}
-
-.np-sidebar .brand-text .edition {
-    font-size: 0.65rem;
-    font-weight: 600;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: rgba(255, 255, 255, 0.5);
-    margin-left: 0.5rem;
-}
-
-.np-sidebar-nav {
-    flex: 1;
-    margin-top: 1rem;
-}
-
-.np-sidebar-nav .nav-link {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    padding: 0.75rem 1rem;
-    color: var(--np-nav-link);
-    border-radius: var(--np-radius-sm);
-    font-size: 0.875rem;
-    font-weight: 500;
-    margin-bottom: 0.1rem;
-    transition: all 0.2s ease;
-    white-space: nowrap;
-}
-
-.np-sidebar-nav .nav-link:hover {
-    color: var(--np-primary);
-    background: rgba(255, 255, 255, 0.15);
-}
-
-.np-sidebar-nav .nav-link.active {
-    color: var(--np-primary);
-    background: var(--np-primary-soft);
-    font-weight: 600;
-}
-
-.np-sidebar-nav .nav-link .bi {
-    width: 20px;
-    text-align: center;
-    flex-shrink: 0;
-}
-
-.np-sidebar-footer {
-    padding-top: 1.5rem;
-    margin-top: auto;
-    border-top: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-.np-sidebar-footer .nav-link {
-    padding: 0.5rem 1rem;
-    font-size: 0.75rem;
-    color: rgba(255, 255, 255, 0.5);
-    border-radius: var(--np-radius-sm);
-    transition: color 0.2s ease;
-}
-
-.np-sidebar-footer .nav-link:hover {
-    color: #fff;
-}
-
-/* ==========================================================================
-   Main Content Area
-   ========================================================================== */
-.np-main {
-    margin-left: 300px;
-    padding: 2rem 1.5rem 3rem;
-    min-height: 100vh;
-    transition: margin-left 0.2s ease;
-}
-
-.np-main.collapsed {
-    margin-left: 0;
-}
-
-/* ==========================================================================
    Top Bar / Header
    ========================================================================== */
 .np-top-bar {
     position: fixed;
     top: 0;
-    left: 300px;
+    left: 0;
     right: 0;
     height: 64px;
     background: var(--np-surface);
@@ -234,13 +94,6 @@ body.np-body {
     align-items: center;
     justify-content: space-between;
     padding: 0 1.5rem;
-    margin-left: -300px;
-}
-
-.np-top-bar.collapsed {
-    left: 0;
-    right: 0;
-    margin-left: 0;
 }
 
 .np-brand {
@@ -304,20 +157,15 @@ body.np-body {
    Hero / Welcome Section
    ========================================================================== */
 .np-hero {
-    margin-top: 80px;
-    margin-left: 300px;
-    margin-right: 300px;
+    margin-top: 64px;
+    margin-left: 0;
+    margin-right: 0;
     padding: 2rem 1.5rem;
     background: var(--np-surface);
     border-radius: var(--np-radius-card);
     box-shadow: var(--np-card-shadow);
     border: 1px solid var(--np-border);
     position: relative;
-}
-
-.np-hero.collapsed-top {
-    margin-left: 0;
-    margin-right: 0;
 }
 
 .np-hero .eyebrow {
@@ -679,7 +527,7 @@ body.np-body {
     align-items: center;
     gap: 0.1rem;
     padding: 0.1rem 0.3rem;
-    border-radius: 10px;
+    border-radius: 10x;
     font-size: 0.55rem;
     font-weight: 600;
     white-space: nowrap;
@@ -744,35 +592,6 @@ body.np-body {
 /* ==========================================================================
    Responsive
    ========================================================================== */
-@media (max-width: 992px) {
-    .np-sidebar {
-        transform: translateX(-100%);
-    }
-
-    .np-sidebar.open {
-        transform: translateX(0);
-    }
-
-    .np-main {
-        margin-left: 0;
-    }
-
-    .np-top-bar {
-        left: 0;
-        right: 0;
-        margin-left: 0;
-    }
-
-    .np-hero {
-        margin-left: 0;
-        margin-right: 0;
-    }
-
-    .np-fin-summary {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-}
-
 @media (max-width: 768px) {
     .np-stat-grid {
         grid-template-columns: 1fr;

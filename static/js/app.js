@@ -3,6 +3,9 @@
  * Handles filtering, pagination, search, theme switching, market snapshot,
  * manual scraping, and toast notifications. No external JS dependencies
  * beyond Bootstrap's bundle.
+ * 
+ * Premium SaaS Dashboard redesign — deep purple sidebar, soft lavender background,
+ * pastel stat cards, elegant charts, and responsive layout.
  */
 (function () {
     'use strict';
@@ -116,6 +119,55 @@
     }
 
     // ---------------------------------------------------------------------
+    // Sidebar toggle (mobile)
+    // ---------------------------------------------------------------------
+    function initSidebar() {
+        const sidebar = byId('npSidebar');
+        const overlay = byId('npSidebarOverlay');
+        const html = document.documentElement;
+
+        // Check if sidebar exists (new design) - add toggle button to navbar
+        if (!sidebar) return;
+
+        // Create mobile toggle button
+        const navActions = byId('npNavActions');
+        if (navActions) {
+            const sidebarToggle = document.createElement('button');
+            sidebarToggle.className = 'btn np-icon-btn me-2';
+            sidebarToggle.type = 'button';
+            sidebarToggle aria-label = 'Toggle navigation';
+            sidebarToggle.innerHTML = '<i class="bi bi-list"></i>';
+            sidebarToggle.addEventListener('click', function () {
+                sidebar.classList.toggle('open');
+                overlay.classList.toggle('active');
+                html.style.overflow = sidebar.classList.contains('open') ? 'hidden' : '';
+            });
+
+            // Insert after the theme toggle / scrape btn area
+            if (navActions.querySelector('.np-icon-btn')) {
+                navActions.appendChild(sidebarToggle);
+            }
+        }
+
+        // Handle overlay click to close
+        if (overlay) {
+            overlay.addEventListener('click', function () {
+                sidebar.classList.remove('open');
+                overlay.classList.remove('active');
+                html.style.overflow = '';
+            });
+        }
+
+        // Check for saved sidebar state or prefer-reduced-motion
+        const savedState = localStorage.getItem('npSidebarState');
+        if (savedState) {
+            sidebar.classList.toggle('open', savedState === 'open');
+            overlay.classList.toggle('active', savedState === 'open');
+            html.style.overflow = sidebar.classList.contains('open') ? 'hidden' : '';
+        }
+    }
+
+    // ---------------------------------------------------------------------
     // Toast notifications
     // ---------------------------------------------------------------------
     function createToast() {
@@ -133,7 +185,7 @@
             const toastType = icons[type] ? type : 'info';
             toastEl.dataset.type = toastType;
             if (iconEl) {
-                iconEl.innerHTML = `<i class="bi ${icons[toastType]}"></i>`;
+                iconEl.innerHTML = `<i class="bi ${icons[toastType]}</i>`;
             }
             messageEl.textContent = message;
             bootstrap.Toast.getOrCreateInstance(toastEl, {
@@ -219,6 +271,7 @@
         const loadingStatus = byId('loadingStatus');
         const categoryChips = byId('categoryChips');
 
+        // State management
         const state = {
             page: 1,
             limit: 9,
@@ -398,7 +451,6 @@
             }
             if (start > 2) pages.push('...');
             for (let i = start; i <= end; i++) pages.push(i);
-            if (end < total - 1) pages.push('...');
             pages.push(total);
             return pages;
         }
@@ -774,6 +826,9 @@
         }
 
         loadFinancials();
+
+        // Initialize sidebar toggle for mobile
+        initSidebar();
 
         return {
             refreshAfterScrape: async function () {

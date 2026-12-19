@@ -33,55 +33,49 @@
     {% block extra_css %}{% endblock %}
 </head>
 <body class="np-body">
+
     <a class="np-skip-link" href="#mainContent">Skip to main content</a>
 
-    <!-- Site Navigation -->
-    <nav class="navbar navbar-expand-lg sticky-top np-navbar" aria-label="Main navigation">
-        <div class="container np-container">
-            <a class="navbar-brand np-brand" href="{{ url_for('views.index') }}">
+    <!-- Theme toggle -->
+    <div class="theme-toggle-wrapper mx-auto mb-3" style="max-width: 320px;">
+        <button id="themeToggle" class="btn np-icon-btn" type="button" aria-label="Toggle dark mode" title="Toggle dark mode">
+            <i class="bi bi-moon-stars" id="themeIcon"></i>
+        </button>
+    </div>
+
+    <!-- ============ Sidebar Navigation ============ -->
+    <aside class="np-sidebar" id="npSidebar" aria-label="Main navigation">
+        <div class="brand-area mb-3">
+            <a href="{{ url_for('views.index') }}" class="d-flex align-items-center gap-2 text-white text-decoration-none">
                 <span class="brand-mark" aria-hidden="true"><i class="bi bi-broadcast-pin"></i></span>
                 <span class="brand-text">
                     <span class="brand-name">News<span>Pulse</span></span>
                     <span class="brand-tag">India edition</span>
                 </span>
             </a>
-
-            <button class="navbar-toggler np-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarContent" aria-controls="navbarContent" aria-expanded="false" aria-label="Toggle navigation">
-                <i class="bi bi-list"></i>
-            </button>
-
-            <div class="collapse navbar-collapse" id="navbarContent">
-                <ul class="navbar-nav np-nav mx-auto mb-2 mb-lg-0">
-                    <li class="nav-item">
-                        <a class="nav-link" href="{{ url_for('views.index') }}#top-stories">
-                            <i class="bi bi-newspaper me-1"></i>Top Stories
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="{{ url_for('views.index') }}#markets">
-                            <i class="bi bi-graph-up-arrow me-1"></i>Markets
-                        </a>
-                    </li>
-                </ul>
-
-                <div class="d-flex align-items-center gap-2 np-nav-actions">
-                    <button id="themeToggle" class="btn np-icon-btn" type="button" aria-label="Toggle dark mode" title="Toggle dark mode">
-                        <i class="bi bi-moon-stars" id="themeIcon"></i>
-                    </button>
-                    <button id="scrapeBtn" class="btn np-btn-primary" type="button">
-                        <span class="spinner-border spinner-border-sm" id="scrapeSpinner" role="status" aria-hidden="true" hidden></span>
-                        <i class="bi bi-arrow-repeat" id="scrapeIcon"></i>
-                        <span id="scrapeLabel">Fetch latest</span>
-                    </button>
-                </div>
-            </div>
         </div>
-    </nav>
 
-    <!-- Page Content -->
+        <nav class="np-sidebar-nav">
+            <a class="nav-link active" href="{{ url_for('views.index') }}#top-stories">
+                <i class="bi bi-newspaper me-2"></i>Top Stories
+            </a>
+            <a class="nav-link" href="{{ url_for('views.index') }}#markets">
+                <i class="bi bi-graph-up-arrow me-2"></i>Markets
+            </a>
+        </nav>
+
+        <div class="np-sidebar-footer">
+            <a class="nav-link small-text" href="{{ url_for('views.index') }}#top-stories">Skip to top</a>
+        </div>
+    </aside>
+
+    <!-- ============ Main Content ============ -->
     <main id="mainContent" class="np-main">
         {% block content %}{% endblock %}
     </main>
+
+    <!-- ============ Sidebar Overlay (mobile) ============ -->
+    <div class="np-sidebar-overlay" id="npSidebarOverlay" aria-hidden="true"></div>
 
     <!-- Site Footer -->
     <footer class="np-footer">

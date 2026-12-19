@@ -7,7 +7,7 @@
 {% block content %}
 <div class="container np-container">
 
-    <!-- Hero / Search -->
+    <!-- ============ Hero / Search ============ -->
     <section class="np-hero mb-4 mb-lg-5" aria-labelledby="heroHeading">
         <div class="np-hero-glow np-hero-glow--one" aria-hidden="true"></div>
         <div class="np-hero-glow np-hero-glow--two" aria-hidden="true"></div>
@@ -19,7 +19,7 @@
                     Live newsroom &middot; India edition
                 </span>
                 <h1 class="np-hero-title" id="heroHeading">
-                    Stay ahead of the story,<br>
+                    Stay ahead of the story,
                     <em>beautifully distilled.</em>
                 </h1>
                 <p class="np-hero-subtitle">
@@ -52,25 +52,22 @@
             </div>
 
             <div class="col-lg-4">
-                <div class="np-hero-panel">
-                    <div class="np-hero-panel-title">Newsroom at a glance</div>
-                    <div class="np-stat-grid">
-                        <div class="np-stat">
-                            <span class="np-stat-value" id="statArticles">{{ total_count }}</span>
-                            <span class="np-stat-label">Articles</span>
-                        </div>
-                        <div class="np-stat">
-                            <span class="np-stat-value" id="statSources">{{ sources|length }}</span>
-                            <span class="np-stat-label">Publishers</span>
-                        </div>
-                        <div class="np-stat">
-                            <span class="np-stat-value">India</span>
-                            <span class="np-stat-label">Edition</span>
-                        </div>
-                        <div class="np-stat">
-                            <span class="np-stat-value"><i class="bi bi-lightning-charge-fill"></i></span>
-                            <span class="np-stat-label">Hourly refresh</span>
-                        </div>
+                <div class="np-stat-grid">
+                    <div class="np-stat">
+                        <span class="np-stat-value" id="statArticles">{{ total_count }}</span>
+                        <span class="np-stat-label">Articles</span>
+                    </div>
+                    <div class="np-stat">
+                        <span class="np-stat-value" id="statSources">{{ sources|length }}</span>
+                        <span class="np-stat-label">Publishers</span>
+                    </div>
+                    <div class="np-stat">
+                        <span class="np-stat-value">India</span>
+                        <span class="np-stat-label">Edition</span>
+                    </div>
+                    <div class="np-stat">
+                        <span class="np-stat-value"><i class="bi bi-lightning-charge-fill"></i></span>
+                        <span class="np-stat-label">Hourly refresh</span>
                     </div>
                 </div>
             </div>

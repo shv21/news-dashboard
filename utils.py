@@ -4,50 +4,142 @@ Contains reusable helper utilities for HTML text cleaning, datetime parsing,
 URL validation, article category classification, and seed image generation.
 """
 
+import calendar
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 import hashlib
 import re
 import time
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from bs4 import BeautifulSoup
 import requests
 
 from config import Config
 
-# Category classification regex rules: (URL Pattern, Keyword Pattern, Category Name)
-CATEGORY_RULES: Tuple[Tuple[str, str, str], ...] = (
+# Category definitions: (Category Name, URL path hints, text keywords)
+CATEGORY_DEFINITIONS: Tuple[
+    Tuple[str, Tuple[str, ...], Tuple[str, ...]], ...
+] = (
     (
-        r"/(sport|sports)/",
-        r"\b(sport|sports|football|cricket|match|league|olympics|player|"
-        r"stadium|tournament|championship|tennis|golf|f1|premier league)\b",
         "Sports",
+        ("sport", "sports"),
+        (
+            "sport",
+            "sports",
+            "football",
+            "cricket",
+            "match",
+            "league",
+            "olympics",
+            "player",
+            "stadium",
+            "tournament",
+            "championship",
+            "tennis",
+            "golf",
+            "f1",
+            "premier league",
+        ),
     ),
     (
-        r"/(culture|entertainment|lifestyle)/",
-        r"\b(culture|cultural|film|movie|music|art|arts|actor|actress|novel|"
-        r"cinema|festival|theater|theatre|fashion|heritage|celebrity)\b",
         "Culture & Arts",
+        ("culture", "entertainment", "lifestyle"),
+        (
+            "culture",
+            "cultural",
+            "film",
+            "movie",
+            "music",
+            "art",
+            "arts",
+            "actor",
+            "actress",
+            "novel",
+            "cinema",
+            "festival",
+            "theater",
+            "theatre",
+            "fashion",
+            "heritage",
+            "celebrity",
+        ),
     ),
     (
-        r"/(tech|technology|science)/",
-        r"\b(tech|technology|ai|artificial intelligence|software|hardware|"
-        r"robot|robotics|cyber|space|satellite|gadget)\b",
         "Technology",
+        ("tech", "technology", "science"),
+        (
+            "tech",
+            "technology",
+            "ai",
+            "artificial intelligence",
+            "software",
+            "hardware",
+            "robot",
+            "robotics",
+            "cyber",
+            "outer space",
+            "spacecraft",
+            "spacex",
+            "astronaut",
+            "satellite",
+            "orbit",
+            "telescope",
+            "nasa",
+            "gadget",
+        ),
     ),
     (
-        r"/(business|economy|finance)/",
-        r"\b(business|economy|economic|stock|stocks|market|markets|trade|"
-        r"finance|financial|company|inflation|bank|banking|ceo)\b",
         "Business",
+        ("business", "economy", "finance"),
+        (
+            "business",
+            "economy",
+            "economic",
+            "stock",
+            "stocks",
+            "market",
+            "markets",
+            "trade",
+            "finance",
+            "financial",
+            "company",
+            "inflation",
+            "bank",
+            "banking",
+            "ceo",
+        ),
     ),
     (
-        r"/(politics|news)/",
-        r"\b(politics|political|minister|election|parliament|government|"
-        r"president|pm|vote|court|law|diplomacy|military|war)\b",
         "Politics",
+        ("politics", "election", "government", "parliament"),
+        (
+            "politics",
+            "political",
+            "minister",
+            "election",
+            "parliament",
+            "government",
+            "president",
+            "pm",
+            "vote",
+            "court",
+            "law",
+            "diplomacy",
+            "military",
+            "war",
+        ),
     ),
+)
+
+# Pre-compiled regex rules: (URL Pattern, Keyword Pattern, Category Name)
+CATEGORY_RULES: Tuple[Tuple[str, str, str], ...] = tuple(
+    (
+        r"/(?:" + "|".join(re.escape(term) for term in url_terms) + r")(?:/|$)",
+        r"\b(?:" + "|".join(re.escape(kw) for kw in keywords) + r")\b",
+        name,
+    )
+    for name, url_terms, keywords in CATEGORY_DEFINITIONS
 )
 
 
@@ -64,37 +156,65 @@ def clean_html_text(html_content: Optional[str]) -> str:
         return "No summary available."
 
     soup: BeautifulSoup = BeautifulSoup(html_content, "html.parser")
-    return soup.get_text().strip()
+    text: str = " ".join(soup.get_text(" ").split())
+    return text or "No summary available."
+
+
+def _normalize_to_naive_utc(dt: datetime) -> datetime:
+    """Convert a datetime to naive UTC.
+
+    Args:
+        dt (datetime): Aware or naive datetime instance.
+
+    Returns:
+        datetime: Naive UTC datetime.
+    """
+    if dt.tzinfo is not None:
+        dt = dt.astimezone(timezone.utc).replace(tzinfo=None)
+    return dt
 
 
 def parse_datetime(parsed_entry: Any) -> datetime:
     """Extract and convert publication timestamp from an RSS feed entry into UTC.
 
-    Checks `published_parsed`, `updated_parsed`, and RFC date strings in order.
-    Returns current naive UTC datetime as a safe fallback.
+    Checks `published_parsed`, `updated_parsed`, and RFC/ISO date strings in order.
+    Always returns a naive UTC datetime so values compare consistently in SQLite.
 
     Args:
         parsed_entry (Any): RSS feed entry dictionary/object from feedparser.
 
     Returns:
-        datetime: Parsed naive UTC datetime object.
+        datetime: Parsed naive UTC datetime object, or current UTC as fallback.
     """
-    # 1. Try structured time tuples (published_parsed or updated_parsed)
-    for attr in ("published_parsed", "updated_parsed"):
+    # 1. Try structured UTC time tuples (published_parsed or updated_parsed)
+    for attr in ("published_parsed", "updated_parsed", "created_parsed"):
         time_struct = getattr(parsed_entry, attr, None)
         if time_struct:
             try:
-                return datetime.fromtimestamp(time.mktime(time_struct))
+                # feedparser returns UTC struct_time; timegm avoids local TZ shift
+                timestamp: int = calendar.timegm(time_struct)
+                return datetime.fromtimestamp(timestamp, tz=timezone.utc).replace(
+                    tzinfo=None
+                )
             except (ValueError, OverflowError, TypeError):
                 continue
 
-    # 2. Try raw string dates (e.g. published attribute)
-    published_str = getattr(parsed_entry, "published", None)
-    if published_str and isinstance(published_str, str):
+    # 2. Try raw string dates (e.g. published / updated attributes)
+    for attr in ("published", "updated", "created"):
+        raw_value = getattr(parsed_entry, attr, None)
+        if not raw_value or not isinstance(raw_value, str):
+            continue
+
         try:
-            return parsedate_to_datetime(published_str)
-        except Exception:
+            return _normalize_to_naive_utc(parsedate_to_datetime(raw_value))
+        except (TypeError, ValueError, IndexError, OverflowError):
             pass
+
+        try:
+            iso_value: str = raw_value.strip().replace("Z", "+00:00")
+            return _normalize_to_naive_utc(datetime.fromisoformat(iso_value))
+        except ValueError:
+            continue
 
     # 3. Fallback to current UTC time
     return datetime.now(timezone.utc).replace(tzinfo=None)
@@ -108,7 +228,8 @@ def is_valid_url(url: str, timeout: Optional[int] = None) -> bool:
         timeout (Optional[int]): Request timeout in seconds. Defaults to Config timeout.
 
     Returns:
-        bool: False if URL returns HTTP 404; True otherwise (assumed valid on timeout).
+        bool: False if URL returns HTTP 404/410 or is malformed; True otherwise
+        (assumed valid on timeout or blocked HEAD request to avoid dropping live feeds).
     """
     if not url or not url.strip():
         return False
@@ -120,7 +241,7 @@ def is_valid_url(url: str, timeout: Optional[int] = None) -> bool:
         response: requests.Response = requests.head(
             url, headers=headers, timeout=req_timeout, allow_redirects=True
         )
-        return response.status_code != 404
+        return response.status_code not in (404, 410)
     except Exception:
         # Preserve live feeds on network timeout or connection reset
         return True
@@ -138,13 +259,35 @@ def classify_category(title: str, summary: str, url: str) -> str:
         str: Category string ('Sports', 'Culture & Arts', 'Technology',
             'Business', 'Politics', or 'General').
     """
-    search_text: str = f"{title} {summary or ''} {url}".lower()
+    primary_text: str = (title or "").lower()
+    secondary_text: str = (summary or "").lower()
+    article_url: str = url or ""
 
+    # First pass: URL path and headline are the strongest signals.
     for url_pattern, text_pattern, category_name in CATEGORY_RULES:
-        if re.search(url_pattern, url) or re.search(text_pattern, search_text):
+        if re.search(url_pattern, article_url) or re.search(
+            text_pattern, primary_text
+        ):
+            return category_name
+
+    # Second pass: fall back to the summary when the headline is inconclusive.
+    for _, text_pattern, category_name in CATEGORY_RULES:
+        if re.search(text_pattern, secondary_text):
             return category_name
 
     return "General"
+
+
+def get_category_definitions() -> Tuple[
+    Tuple[str, Tuple[str, ...], Tuple[str, ...]], ...
+]:
+    """Return the list of category classification definitions.
+
+    Returns:
+        Tuple[Tuple[str, Tuple[str, ...], Tuple[str, ...]], ...]: Tuples of
+        (category_name, url_terms, text_keywords).
+    """
+    return CATEGORY_DEFINITIONS
 
 
 def generate_seed_image_url(
@@ -162,4 +305,3 @@ def generate_seed_image_url(
     """
     url_hash: str = hashlib.md5(seed_key.encode("utf-8")).hexdigest()
     return f"https://picsum.photos/seed/{url_hash}/{width}/{height}"
-

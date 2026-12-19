@@ -5,7 +5,7 @@ Exposes the Flask application instance for serverless deployments on Vercel.
 
 from typing import Any
 
-from app import app
+from app import create_app
 
 # Vercel Serverless Function Entrypoint
-app: Any = app
+app: Any = create_app()

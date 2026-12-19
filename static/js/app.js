@@ -1,587 +1,910 @@
 /**
- * News Pulse Aggregator Client Application Controller
+ * News Pulse — Frontend Controller
+ * Handles filtering, pagination, search, theme switching, market snapshot,
+ * manual scraping, and toast notifications. No external JS dependencies
+ * beyond Bootstrap's bundle.
  */
-document.addEventListener('DOMContentLoaded', () => {
-    // Application State
-    const state = {
-        page: 1,
-        limit: 9,
-        source: 'all',
-        country: 'all',
-        search: '',
-        sort: 'newest',
-        totalPages: 1,
-        totalItems: 0,
-        rawArticles: []
+(function () {
+    'use strict';
+
+    const API = {
+        news: '/api/news',
+        sources: '/api/sources',
+        stats: '/api/stats',
+        financials: '/api/financials',
+        scrape: '/api/scrape'
     };
 
-    // Default backend Flask server URL
-    const FLASK_SERVER_ORIGIN = 'http://127.0.0.1:5000';
+    const THEME_KEY = 'np-theme';
 
-    // DOM Elements
-    const apiUrlInput = document.getElementById('apiUrlInput');
-    const apiKeyInput = document.getElementById('apiKeyInput');
-    const fetchApiBtn = document.getElementById('fetchApiBtn');
-    const searchInput = document.getElementById('searchInput');
-    const clearSearchBtn = document.getElementById('clearSearchBtn');
-    const countrySelect = document.getElementById('countrySelect');
-    const sourceSelect = document.getElementById('sourceSelect');
-    const sortSelect = document.getElementById('sortSelect');
-    const resetFiltersBtn = document.getElementById('resetFiltersBtn');
-    const newsGrid = document.getElementById('newsGrid');
-    const emptyState = document.getElementById('emptyState');
-    const paginationNav = document.getElementById('paginationNav');
-    const paginationList = document.getElementById('paginationList');
-    const newsCounter = document.getElementById('newsCounter');
-    const loadingStatus = document.getElementById('loadingStatus');
-    const scrapeBtn = document.getElementById('scrapeBtn');
-    const scrapeIcon = document.getElementById('scrapeIcon');
-    const scrapeSpinner = document.getElementById('scrapeSpinner');
-    const emptyStateScrapeBtn = document.getElementById('emptyStateScrapeBtn');
-    const liveToast = document.getElementById('liveToast');
-    const toastMessage = document.getElementById('toastMessage');
-
-    const defaultFallbackImage = 'https://images.unsplash.com/photo-1504711434969-e33886168f5c?auto=format&fit=crop&w=600&q=80';
-    let searchDebounceTimer = null;
-
-    /**
-     * Display Bootstrap Toast Notification
-     */
-    function showToast(msg, isSuccess = true) {
-        if (!liveToast) return;
-        toastMessage.textContent = msg;
-        liveToast.className = `toast align-items-center text-white border-0 shadow-lg ${isSuccess ? 'bg-success' : 'bg-danger'}`;
-        const toast = new bootstrap.Toast(liveToast, { delay: 4000 });
-        toast.show();
-    }
-
-    /**
-     * Resolve target URL to absolute Flask server endpoint
-     */
-    function resolveTargetUrl(pathOrUrl) {
-        let base = pathOrUrl ? pathOrUrl.trim() : '/api/news';
-        if (base.startsWith('/') || (!base.startsWith('http://') && !base.startsWith('https://'))) {
-            if (!base.startsWith('/')) base = '/' + base;
-            
-            // Only redirect to 127.0.0.1 if running directly off a local file or local dev server (like VS Code Live Server)
-            const isLocalDev = window.location.protocol === 'file:' || 
-                ((window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') && window.location.port !== '5000');
-
-            if (isLocalDev) {
-                return `${FLASK_SERVER_ORIGIN}${base}`;
-            }
-            return `${window.location.origin}${base}`;
-        }
-        return base;
-    }
-
-    /**
-     * Get target API URL string built from user inputs
-     */
-    function getTargetApiUrl() {
-        const rawUrl = (apiUrlInput && apiUrlInput.value.trim()) ? apiUrlInput.value.trim() : '/api/news';
-        let fullUrl = resolveTargetUrl(rawUrl);
-
-        const params = new URLSearchParams({
-            page: state.page,
-            limit: state.limit,
-            source: state.source,
-            country: state.country,
-            search: state.search,
-            sort: state.sort
-        });
-
-        // Add user optional API Key or query parameter if provided
-        if (apiKeyInput && apiKeyInput.value.trim()) {
-            const extra = apiKeyInput.value.trim();
-            if (extra.includes('=')) {
-                extra.split('&').forEach(pair => {
-                    const [k, v] = pair.split('=');
-                    if (k && v) params.set(k.trim(), v.trim());
-                });
-            } else {
-                params.set('apiKey', extra);
-            }
-        }
-
-        const separator = fullUrl.includes('?') ? '&' : '?';
-        return `${fullUrl}${separator}${params.toString()}`;
-    }
-
-    /**
-     * Fetch News from Backend or Custom API URL
-     */
-    async function loadNews() {
-        if (loadingStatus) loadingStatus.style.display = 'inline-block';
-        const targetUrl = getTargetApiUrl();
-
+    let initialData = null;
+    const initialDataEl = document.getElementById('initialData');
+    if (initialDataEl) {
         try {
-            console.log('Fetching news from API URL:', targetUrl);
-            const response = await fetch(targetUrl);
-            const responseText = await response.text();
-
-            let data;
-            try {
-                data = JSON.parse(responseText);
-            } catch (jsonErr) {
-                if (!response.ok) {
-                    throw new Error(`Server returned HTTP ${response.status}. Ensure Flask server is running at ${FLASK_SERVER_ORIGIN}`);
-                }
-                throw new Error(`Invalid JSON response from API endpoint.`);
-            }
-
-            if (!response.ok) {
-                throw new Error(data.error || `HTTP ${response.status}: ${response.statusText}`);
-            }
-
-            // Flexibly extract articles array from various API structures
-            let articles = [];
-            let total = 0;
-            let totalPages = 1;
-
-            if (Array.isArray(data)) {
-                articles = data;
-                total = data.length;
-            } else if (data.news && Array.isArray(data.news)) {
-                articles = data.news;
-                total = data.total_items || data.news.length;
-                totalPages = data.total_pages || Math.ceil(total / state.limit);
-            } else if (data.articles && Array.isArray(data.articles)) {
-                articles = data.articles;
-                total = data.totalResults || data.articles.length;
-                totalPages = Math.ceil(total / state.limit);
-            } else if (data.data && Array.isArray(data.data)) {
-                articles = data.data;
-                total = data.data.length;
-            }
-
-            state.totalItems = total;
-            state.totalPages = totalPages;
-            state.rawArticles = articles;
-
-            // Render UI
-            renderNews(articles);
-            renderPagination(state.page, state.totalPages);
-            updateCounter(total);
-
-        } catch (error) {
-            console.error('API Fetch Error:', error);
-            newsGrid.innerHTML = `
-                <div class="col-12 text-center py-5">
-                    <div class="text-danger mb-2"><i class="bi bi-exclamation-triangle display-4"></i></div>
-                    <h5 class="text-dark">Unable to load news from API</h5>
-                    <p class="text-secondary small max-w-md mx-auto mb-3">${escapeHtml(error.message)}</p>
-                    <p class="text-muted fs-7">If testing locally, ensure Flask server is running at <code>http://127.0.0.1:5000</code> by running <code>python app.py</code> in terminal.</p>
-                </div>
-            `;
-            if (emptyState) emptyState.style.display = 'none';
-            if (paginationNav) paginationNav.style.display = 'none';
-        } finally {
-            if (loadingStatus) loadingStatus.style.display = 'none';
-        }
-    }
-
-    /**
-     * Fetch & Populate Source Select Dropdown from API endpoint
-     */
-    async function loadSourcesList() {
-        if (!sourceSelect) return;
-        const currentSelected = sourceSelect.value || 'all';
-        try {
-            const url = resolveTargetUrl('/api/sources');
-            const res = await fetch(url);
-            const data = await res.json();
-
-            if (data.success && Array.isArray(data.sources) && data.sources.length > 0) {
-                let options = `<option value="all" ${currentSelected === 'all' ? 'selected' : ''}>All Sources</option>`;
-                data.sources.forEach(srcObj => {
-                    const name = srcObj.name;
-                    if (name) {
-                        options += `<option value="${escapeHtml(name)}" ${currentSelected === name ? 'selected' : ''}>${escapeHtml(name)}</option>`;
-                    }
-                });
-                sourceSelect.innerHTML = options;
-            }
+            initialData = JSON.parse(initialDataEl.textContent || 'null');
         } catch (err) {
-            console.error('Error fetching sources list:', err);
+            console.warn('Unable to parse initial dashboard data:', err);
+            initialData = null;
         }
     }
 
-    /**
-     * Render News Cards Grid
-     */
-    function renderNews(articles) {
-        if (!articles || articles.length === 0) {
-            newsGrid.innerHTML = '';
-            if (emptyState) emptyState.style.display = 'block';
-            if (paginationNav) paginationNav.style.display = 'none';
-            return;
-        }
-
-        if (emptyState) emptyState.style.display = 'none';
-        
-        let html = '';
-        articles.forEach(art => {
-            const title = art.title || art.headline || 'Untitled Article';
-            const summary = art.summary || art.description || art.content || 'No summary available.';
-            const sourceName = (typeof art.source === 'object' && art.source.name) ? art.source.name : (art.source || 'News Source');
-            const uniqueSeed = encodeURIComponent((art.article_url || title).substring(0, 30));
-            const imgUrl = art.image_url || `https://picsum.photos/seed/${uniqueSeed}/600/400`;
-            const articleUrl = art.article_url || art.url || art.link || '#';
-            const rawDate = art.published_date || art.publishedAt || art.pubDate;
-            const dateStr = rawDate ? new Date(rawDate).toLocaleDateString('en-US', {
-                month: 'short', day: 'numeric', year: 'numeric'
-            }) : 'Recent';
-
-            const detailLink = art.id ? `${FLASK_SERVER_ORIGIN}/article/${art.id}` : articleUrl;
-
-            const countryCode = (art.country || 'US').toUpperCase();
-            const flagMap = { 'US': '🇺🇸 US', 'UK': '🇬🇧 UK', 'IN': '🇮🇳 IN', 'CA': '🇨🇦 CA', 'AU': '🇦🇺 AU', 'DE': '🇩🇪 DE', 'JP': '🇯🇵 JP' };
-            const flagBadge = flagMap[countryCode] || `🌍 ${countryCode}`;
-
-            html += `
-                <div class="col-12 col-md-6 col-lg-4">
-                    <div class="card h-100 border-0 shadow-sm rounded-4 news-card overflow-hidden">
-                        <div class="card-img-wrapper position-relative">
-                            <img src="${escapeHtml(imgUrl)}" class="card-img-top news-card-img" alt="${escapeHtml(title)}" 
-                                 onerror="this.onerror=null; this.src='https://picsum.photos/seed/${uniqueSeed}/600/400';">
-                            <span class="badge bg-primary position-absolute top-0 start-0 m-3 rounded-pill px-3 py-2 fs-7">
-                                ${escapeHtml(sourceName)}
-                            </span>
-                            <span class="badge bg-dark bg-opacity-75 position-absolute top-0 end-0 m-3 rounded-pill px-2 py-1 fs-7">
-                                ${flagBadge}
-                            </span>
-                        </div>
-                        <div class="card-body d-flex flex-column p-4">
-                            <div class="text-muted small mb-2 d-flex align-items-center gap-1">
-                                <i class="bi bi-calendar3"></i> ${dateStr}
-                            </div>
-                            <h5 class="card-title fw-bold text-dark mb-3 line-clamp-2 title-link">
-                                <a href="${escapeHtml(articleUrl)}" target="_blank" rel="noopener noreferrer" class="text-decoration-none text-dark">${escapeHtml(title)}</a>
-                            </h5>
-                            <p class="card-text text-secondary small line-clamp-3 mb-4 flex-grow-1">
-                                ${escapeHtml(summary)}
-                            </p>
-                            <div class="d-flex align-items-center justify-content-end pt-3 border-top gap-2">
-                                <a href="${escapeHtml(articleUrl)}" target="_blank" rel="noopener noreferrer" 
-                                   class="btn btn-sm btn-primary rounded-pill px-3">
-                                    Read Original <i class="bi bi-box-arrow-up-right ms-1"></i>
-                                </a>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            `;
-        });
-
-        newsGrid.innerHTML = html;
-    }
-
-    /**
-     * Render Pagination Links
-     */
-    function renderPagination(currentPage, totalPages) {
-        if (!paginationNav || totalPages <= 1) {
-            if (paginationNav) paginationNav.style.display = 'none';
-            return;
-        }
-
-        paginationNav.style.display = 'block';
-        let items = '';
-
-        items += `
-            <li class="page-item ${currentPage === 1 ? 'disabled' : ''}">
-                <button class="page-link rounded-pill border-0 px-3" data-page="${currentPage - 1}">
-                    <i class="bi bi-chevron-left"></i> Prev
-                </button>
-            </li>
-        `;
-
-        let startPage = Math.max(1, currentPage - 2);
-        let endPage = Math.min(totalPages, startPage + 4);
-        if (endPage - startPage < 4) {
-            startPage = Math.max(1, endPage - 4);
-        }
-
-        for (let p = startPage; p <= endPage; p++) {
-            items += `
-                <li class="page-item ${p === currentPage ? 'active' : ''}">
-                    <button class="page-link rounded-pill border-0 px-3" data-page="${p}">${p}</button>
-                </li>
-            `;
-        }
-
-        items += `
-            <li class="page-item ${currentPage === totalPages ? 'disabled' : ''}">
-                <button class="page-link rounded-pill border-0 px-3" data-page="${currentPage + 1}">
-                    Next <i class="bi bi-chevron-right"></i>
-                </button>
-            </li>
-        `;
-
-        paginationList.innerHTML = items;
-
-        paginationList.querySelectorAll('button.page-link').forEach(btn => {
-            btn.addEventListener('click', (e) => {
-                const targetPage = parseInt(e.currentTarget.getAttribute('data-page'));
-                if (targetPage && targetPage !== state.page && targetPage >= 1 && targetPage <= totalPages) {
-                    state.page = targetPage;
-                    loadNews();
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                }
-            });
-        });
-    }
-
-    /**
-     * Update Counter Badge
-     */
-    function updateCounter(total) {
-        if (newsCounter) {
-            newsCounter.textContent = `${total} article${total === 1 ? '' : 's'}`;
-        }
-    }
-
-    /**
-     * Trigger Database Scrape Sync
-     */
-    async function triggerScrape() {
-        if (scrapeBtn) scrapeBtn.disabled = true;
-        if (scrapeIcon) scrapeIcon.style.display = 'none';
-        if (scrapeSpinner) scrapeSpinner.style.display = 'inline-block';
-
-        showToast('Initiating news scraper cycle...', true);
-
-        try {
-            const scrapeUrl = resolveTargetUrl('/api/scrape');
-            const res = await fetch(scrapeUrl, { method: 'POST' });
-            const responseText = await res.text();
-
-            let data;
-            try {
-                data = JSON.parse(responseText);
-            } catch (e) {
-                throw new Error(`Server returned non-JSON response. Ensure Flask server is running at ${FLASK_SERVER_ORIGIN}`);
-            }
-
-            if (data.success) {
-                const stats = data.stats;
-                showToast(`Scrape complete! Added ${stats.new_added} new articles (${stats.duplicates_skipped} duplicates skipped).`, true);
-                state.page = 1;
-                loadNews();
-                loadSourcesList();
-            } else {
-                throw new Error(data.error || 'Scraping failed');
-            }
-        } catch (err) {
-            console.error('Scrape error:', err);
-            showToast(`Scrape Error: ${err.message}`, false);
-        } finally {
-            if (scrapeBtn) scrapeBtn.disabled = false;
-            if (scrapeIcon) scrapeIcon.style.display = 'inline-block';
-            if (scrapeSpinner) scrapeSpinner.style.display = 'none';
-        }
-    }
-
-    /**
-     * Helper: Escape HTML strings
-     */
-    function escapeHtml(str) {
-        if (!str) return '';
-        return String(str).replace(/[&<>"']/g, function(m) {
+    // ---------------------------------------------------------------------
+    // Helpers
+    // ---------------------------------------------------------------------
+    function escapeHtml(value) {
+        return String(value == null ? '' : value).replace(/[&<>"']/g, function (ch) {
             return {
                 '&': '&amp;',
                 '<': '&lt;',
                 '>': '&gt;',
                 '"': '&quot;',
-                "'": '&#039;'
-            }[m];
+                "'": '&#39;'
+            }[ch];
         });
     }
 
-    // Attach Event Listeners to UI Buttons & Control Elements
-
-    // 1. Fetch API Data Button
-    if (fetchApiBtn) {
-        fetchApiBtn.addEventListener('click', () => {
-            state.page = 1;
-            showToast('Fetching data from specified API URL...', true);
-            loadNews();
-        });
+    function byId(id) {
+        return document.getElementById(id);
     }
 
-    // 2. Search Input with debounce & clear button
-    if (searchInput) {
-        searchInput.addEventListener('input', (e) => {
-            const val = e.target.value;
-            if (clearSearchBtn) {
-                clearSearchBtn.classList.toggle('d-none', val.length === 0);
+    function prefersReducedMotion() {
+        return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    }
+
+    function parseApiDate(value) {
+        if (!value) return null;
+        let candidate = String(value).trim();
+        if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(candidate)) {
+            // API timestamps are naive UTC strings.
+            candidate = candidate.replace(' ', 'T') + 'Z';
+        }
+        const parsed = new Date(candidate);
+        return Number.isNaN(parsed.getTime()) ? null : parsed;
+    }
+
+    function formatRelativeTime(value) {
+        const date = parseApiDate(value);
+        if (!date) return 'Recent';
+        const diffMs = Date.now() - date.getTime();
+        const minutes = Math.floor(diffMs / 60000);
+        if (minutes < 1) return 'Just now';
+        if (minutes < 60) return `${minutes}m ago`;
+        const hours = Math.floor(minutes / 60);
+        if (hours < 24) return `${hours}h ago`;
+        const days = Math.floor(hours / 24);
+        if (days < 7) return `${days}d ago`;
+        return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    }
+
+    function formatFullDate(value) {
+        const date = parseApiDate(value);
+        if (!date) return '';
+        return date.toLocaleString('en-US', {
+            month: 'short', day: 'numeric', year: 'numeric',
+            hour: 'numeric', minute: '2-digit', timeZone: 'UTC'
+        }) + ' UTC';
+    }
+
+    // ---------------------------------------------------------------------
+    // Theme toggle
+    // ---------------------------------------------------------------------
+    function initTheme() {
+        const root = document.documentElement;
+        const toggle = byId('themeToggle');
+        const icon = byId('themeIcon');
+
+        function paintIcon() {
+            if (!icon) return;
+            const isDark = root.getAttribute('data-bs-theme') === 'dark';
+            icon.className = isDark ? 'bi bi-sun' : 'bi bi-moon-stars';
+            if (toggle) {
+                toggle.setAttribute('title', isDark ? 'Switch to light mode' : 'Switch to dark mode');
             }
+        }
 
-            clearTimeout(searchDebounceTimer);
-            searchDebounceTimer = setTimeout(() => {
-                state.search = val;
-                state.page = 1;
-                loadNews();
-            }, 350);
-        });
-    }
+        paintIcon();
 
-    if (clearSearchBtn) {
-        clearSearchBtn.addEventListener('click', () => {
-            if (searchInput) searchInput.value = '';
-            clearSearchBtn.classList.add('d-none');
-            state.search = '';
-            state.page = 1;
-            loadNews();
-        });
-    }
-
-    // 3. Country Select Filter
-    if (countrySelect) {
-        countrySelect.addEventListener('change', (e) => {
-            state.country = e.target.value;
-            state.page = 1;
-            loadNews();
-            loadFinancials();
-        });
-    }
-
-    // 4. Source Select Filter
-    if (sourceSelect) {
-        sourceSelect.addEventListener('change', (e) => {
-            state.source = e.target.value;
-            state.page = 1;
-            loadNews();
-        });
-    }
-
-    // 5. Sort Select Filter
-    if (sortSelect) {
-        sortSelect.addEventListener('change', (e) => {
-            state.sort = e.target.value;
-            state.page = 1;
-            loadNews();
-        });
-    }
-
-    // 6. Reset Filters Button
-    if (resetFiltersBtn) {
-        resetFiltersBtn.addEventListener('click', () => {
-            if (searchInput) searchInput.value = '';
-            if (clearSearchBtn) clearSearchBtn.classList.add('d-none');
-            if (countrySelect) countrySelect.value = 'all';
-            if (sourceSelect) sourceSelect.value = 'all';
-            if (sortSelect) sortSelect.value = 'newest';
-            if (apiUrlInput) apiUrlInput.value = '/api/news';
-            if (apiKeyInput) apiKeyInput.value = '';
-
-            state.page = 1;
-            state.search = '';
-            state.country = 'all';
-            state.source = 'all';
-            state.sort = 'newest';
-
-            showToast('Filters and API configuration reset.', true);
-            loadNews();
-            loadFinancials();
-        });
-    }
-
-    // 6. Scrape / Sync Buttons
-    if (scrapeBtn) scrapeBtn.addEventListener('click', triggerScrape);
-    if (emptyStateScrapeBtn) emptyStateScrapeBtn.addEventListener('click', loadNews);
-
-    // 7. Bank Financial Data Fetcher
-    const financialsGrid = document.getElementById('financialsGrid');
-    const financialsUpdatedAt = document.getElementById('financialsUpdatedAt');
-    const refreshFinancialsBtn = document.getElementById('refreshFinancialsBtn');
-
-    async function loadFinancials() {
-        if (!financialsGrid) return;
-        try {
-            const url = resolveTargetUrl(`/api/financials?country=${encodeURIComponent(state.country)}`);
-            const res = await fetch(url);
-            const text = await res.text();
-            let data;
-            try { data = JSON.parse(text); } catch (e) { return; }
-
-            if (data.success && Array.isArray(data.financials)) {
-                if (financialsUpdatedAt && data.updated_at) {
-                    const countryName = data.country_name || 'Global 🌍';
-                    financialsUpdatedAt.innerHTML = `<i class="bi bi-clock me-1"></i> ${countryName} | ${data.updated_at}`;
-                }
-                
-                let html = '';
-                data.financials.forEach(bank => {
-                    const isPositive = bank.change_pct >= 0;
-                    const changeBadge = isPositive 
-                        ? `<span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill"><i class="bi bi-caret-up-fill me-1"></i>+${bank.change_pct}%</span>`
-                        : `<span class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill"><i class="bi bi-caret-down-fill me-1"></i>${bank.change_pct}%</span>`;
-
-                    const statusBadgeClass = bank.status.includes('Buy') || bank.status === 'Bullish' 
-                        ? 'bg-primary-subtle text-primary border-primary-subtle' 
-                        : 'bg-secondary-subtle text-secondary border-secondary-subtle';
-
-                    html += `
-                        <div class="col-12 col-md-6 col-lg-4">
-                            <div class="card h-100 border-0 shadow-sm rounded-4 p-3 bg-white">
-                                <div class="d-flex align-items-center justify-content-between mb-3">
-                                    <div class="d-flex align-items-center gap-3">
-                                        <div class="rounded-3 bg-primary-subtle text-primary p-2 d-flex align-items-center justify-content-center" style="width: 44px; height: 44px;">
-                                            <i class="bi ${bank.logo_icon || 'bi-bank'} fs-4"></i>
-                                        </div>
-                                        <div>
-                                            <h6 class="fw-bold text-dark mb-0">${escapeHtml(bank.name)}</h6>
-                                            <span class="badge bg-light text-secondary border fs-7">${escapeHtml(bank.symbol)}</span>
-                                        </div>
-                                    </div>
-                                    ${changeBadge}
-                                </div>
-
-                                <div class="d-flex align-items-baseline gap-2 mb-3">
-                                    <h3 class="fw-bold text-dark mb-0">$${bank.price.toFixed(2)}</h3>
-                                    <span class="badge border ${statusBadgeClass} rounded-pill fs-7">${escapeHtml(bank.status)}</span>
-                                </div>
-
-                                <div class="row g-2 pt-2 border-top text-secondary small">
-                                    <div class="col-6">
-                                        <div class="text-muted fs-7">Market Cap</div>
-                                        <div class="fw-semibold text-dark">${escapeHtml(bank.market_cap)}</div>
-                                    </div>
-                                    <div class="col-6">
-                                        <div class="text-muted fs-7">Total Assets</div>
-                                        <div class="fw-semibold text-dark">${escapeHtml(bank.total_assets)}</div>
-                                    </div>
-                                    <div class="col-6">
-                                        <div class="text-muted fs-7">Net Income</div>
-                                        <div class="fw-semibold text-dark">${escapeHtml(bank.net_income)}</div>
-                                    </div>
-                                    <div class="col-6">
-                                        <div class="text-muted fs-7">CET1 Capital Ratio</div>
-                                        <div class="fw-semibold text-dark">${escapeHtml(bank.cet1_ratio)}</div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    `;
-                });
-                financialsGrid.innerHTML = html;
-            }
-        } catch (e) {
-            console.error('Financials fetch error:', e);
+        if (toggle) {
+            toggle.addEventListener('click', function () {
+                const next = root.getAttribute('data-bs-theme') === 'dark' ? 'light' : 'dark';
+                root.setAttribute('data-bs-theme', next);
+                try {
+                    localStorage.setItem(THEME_KEY, next);
+                } catch (err) { /* storage may be unavailable */ }
+                paintIcon();
+            });
         }
     }
 
-    if (refreshFinancialsBtn) {
-        refreshFinancialsBtn.addEventListener('click', () => {
-            showToast('Refreshing bank financial market data...', true);
-            loadFinancials();
-        });
+    // ---------------------------------------------------------------------
+    // Toast notifications
+    // ---------------------------------------------------------------------
+    function createToast() {
+        const toastEl = byId('liveToast');
+        const messageEl = byId('toastMessage');
+        const iconEl = byId('toastIcon');
+        const icons = {
+            success: 'bi-check-circle-fill',
+            error: 'bi-exclamation-triangle-fill',
+            info: 'bi-info-circle-fill'
+        };
+
+        return function showToast(message, type) {
+            if (!toastEl || !messageEl || typeof bootstrap === 'undefined') return;
+            const toastType = icons[type] ? type : 'info';
+            toastEl.dataset.type = toastType;
+            if (iconEl) {
+                iconEl.innerHTML = `<i class="bi ${icons[toastType]}"></i>`;
+            }
+            messageEl.textContent = message;
+            bootstrap.Toast.getOrCreateInstance(toastEl, {
+                delay: toastType === 'error' ? 5200 : 4200
+            }).show();
+        };
     }
 
-    // Load initial news, sources & financials on application startup
-    loadNews();
-    loadSourcesList();
-    loadFinancials();
-});
+    // ---------------------------------------------------------------------
+    // Fetch latest (scraper trigger)
+    // ---------------------------------------------------------------------
+    function initScrapeButton(showToast, onDone) {
+        const btn = byId('scrapeBtn');
+        if (!btn) return;
+
+        const icon = byId('scrapeIcon');
+        const spinner = byId('scrapeSpinner');
+        const label = byId('scrapeLabel');
+
+        function setLoading(isLoading) {
+            btn.disabled = isLoading;
+            btn.setAttribute('aria-busy', isLoading ? 'true' : 'false');
+            if (icon) icon.hidden = isLoading;
+            if (spinner) spinner.hidden = !isLoading;
+            if (label) label.textContent = isLoading ? 'Fetching…' : 'Fetch latest';
+        }
+
+        async function runScrape() {
+            if (btn.disabled) return;
+            setLoading(true);
+            showToast('Fetching the latest headlines from publishers…', 'info');
+
+            try {
+                const response = await fetch(API.scrape, {
+                    method: 'POST',
+                    headers: { 'Accept': 'application/json' }
+                });
+                let data = null;
+                try {
+                    data = await response.json();
+                } catch (err) { /* handled below */ }
+
+                if (!response.ok || !data || !data.success) {
+                    throw new Error((data && data.error) || `Request failed (${response.status})`);
+                }
+
+                const stats = data.stats || {};
+                const added = Number(stats.new_added) || 0;
+                const duplicates = Number(stats.duplicates_skipped) || 0;
+                const invalid = Number(stats.invalid_skipped) || 0;
+                const details = [`${added} new article${added === 1 ? '' : 's'} added`];
+                if (duplicates) details.push(`${duplicates} already known`);
+                if (invalid) details.push(`${invalid} unreachable skipped`);
+                showToast(`Newsroom synced — ${details.join(', ')}.`, 'success');
+
+                if (typeof onDone === 'function') onDone(stats);
+            } catch (err) {
+                showToast(err.message || 'Unable to fetch the latest news right now.', 'error');
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        btn.addEventListener('click', runScrape);
+    }
+
+    // ---------------------------------------------------------------------
+    // Dashboard controller
+    // ---------------------------------------------------------------------
+    function initDashboard(showToast) {
+        const grid = byId('newsGrid');
+        if (!grid) return null;
+
+        const searchInput = byId('searchInput');
+        const searchForm = byId('searchForm');
+        const clearSearchBtn = byId('clearSearchBtn');
+        const countrySelect = byId('countrySelect');
+        const sourceSelect = byId('sourceSelect');
+        const sortSelect = byId('sortSelect');
+        const resetFiltersBtn = byId('resetFiltersBtn');
+        const emptyState = byId('emptyState');
+        const emptyStateResetBtn = byId('emptyStateResetBtn');
+        const emptyStateScrapeBtn = byId('emptyStateScrapeBtn');
+        const paginationNav = byId('paginationNav');
+        const paginationList = byId('paginationList');
+        const newsCounter = byId('newsCounter');
+        const loadingStatus = byId('loadingStatus');
+        const categoryChips = byId('categoryChips');
+
+        const state = {
+            page: 1,
+            limit: 9,
+            source: 'all',
+            country: 'all',
+            category: 'all',
+            search: '',
+            sort: 'newest',
+            totalItems: 0,
+            totalPages: 0,
+            articles: [],
+            sources: []
+        };
+
+        let requestSeq = 0;
+        let controller = null;
+        let searchTimer = null;
+
+        // -----------------------------------------------------------------
+        // URL sync
+        // -----------------------------------------------------------------
+        function readUrlState() {
+            const params = new URLSearchParams(window.location.search);
+            const keys = ['page', 'source', 'country', 'category', 'search', 'sort'];
+            const hasAny = keys.some(function (key) { return params.has(key); });
+            return {
+                hasAny: hasAny,
+                page: Math.max(1, parseInt(params.get('page') || '1', 10) || 1),
+                source: params.get('source') || 'all',
+                country: params.get('country') || 'all',
+                category: params.get('category') || 'all',
+                search: params.get('search') || '',
+                sort: params.get('sort') === 'oldest' ? 'oldest' : 'newest'
+            };
+        }
+
+        function syncUrl() {
+            const params = new URLSearchParams();
+            if (state.page > 1) params.set('page', String(state.page));
+            if (state.source !== 'all') params.set('source', state.source);
+            if (state.country !== 'all') params.set('country', state.country);
+            if (state.category !== 'all') params.set('category', state.category);
+            if (state.search) params.set('search', state.search);
+            if (state.sort !== 'newest') params.set('sort', state.sort);
+            const query = params.toString();
+            const nextUrl = window.location.pathname + (query ? '?' + query : '') + (window.location.hash || '');
+            try {
+                window.history.replaceState(null, '', nextUrl);
+            } catch (err) { /* ignore history restrictions */ }
+        }
+
+        // -----------------------------------------------------------------
+        // Rendering
+        // -----------------------------------------------------------------
+        function articleCard(article, index) {
+            const title = article.title || 'Untitled article';
+            const sourceName = article.source || 'News Source';
+            const summary = article.summary || 'No summary available for this story.';
+            const category = article.category || 'General';
+            const country = String(article.country || 'US').toUpperCase();
+            const articleUrl = article.article_url || '#';
+            const fallback = `https://picsum.photos/seed/np-${encodeURIComponent(String(article.id != null ? article.id : title))}/800/520`;
+            const imageUrl = article.image_url || fallback;
+            const delay = Math.min((index || 0) * 40, 280);
+            const summaryLink = article.id != null
+                ? `<a href="/article/${encodeURIComponent(String(article.id))}" class="np-link-muted">Summary <i class="bi bi-arrow-right ms-1"></i></a>`
+                : '<span></span>';
+
+            return `
+                <article class="col-12 col-md-6 col-xl-4 np-reveal" style="--delay:${delay}ms">
+                    <div class="np-card news-card h-100">
+                        <a href="${escapeHtml(articleUrl)}" target="_blank" rel="noopener noreferrer"
+                           class="np-card-media" aria-label="Read ${escapeHtml(title)} on ${escapeHtml(sourceName)}">
+                            <img src="${escapeHtml(imageUrl)}" data-fallback="${escapeHtml(fallback)}"
+                                 onerror="this.onerror=null;this.src=this.dataset.fallback;"
+                                 alt="" loading="lazy" decoding="async" class="np-card-img">
+                            <span class="np-source-badge">${escapeHtml(sourceName)}</span>
+                            <span class="np-country-badge"><i class="bi bi-geo-alt"></i> ${escapeHtml(country)}</span>
+                        </a>
+                        <div class="np-card-body">
+                            <div class="np-meta">
+                                <span class="np-category" data-category="${escapeHtml(category)}">${escapeHtml(category)}</span>
+                                <time datetime="${escapeHtml(article.published_date || '')}" title="${escapeHtml(formatFullDate(article.published_date))}">${escapeHtml(formatRelativeTime(article.published_date))}</time>
+                            </div>
+                            <h3 class="np-card-title">
+                                <a href="${escapeHtml(articleUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(title)}</a>
+                            </h3>
+                            <p class="np-card-summary">${escapeHtml(summary)}</p>
+                            <div class="np-card-footer">
+                                ${summaryLink}
+                                <a href="${escapeHtml(articleUrl)}" target="_blank" rel="noopener noreferrer" class="np-btn-ghost">
+                                    Read original <i class="bi bi-box-arrow-up-right ms-1"></i>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+            `;
+        }
+
+        function skeletonCards(count) {
+            let html = '';
+            for (let i = 0; i < count; i++) {
+                html += `
+                    <div class="col-12 col-md-6 col-xl-4" aria-hidden="true">
+                        <div class="np-card news-card h-100 np-skeleton-card">
+                            <div class="np-skeleton np-skeleton--media mb-3"></div>
+                            <div class="np-skeleton np-skeleton--line" style="width: 35%;"></div>
+                            <div class="np-skeleton np-skeleton--line" style="width: 86%; height: 1.2rem;"></div>
+                            <div class="np-skeleton np-skeleton--line" style="width: 64%;"></div>
+                            <div class="np-skeleton np-skeleton--line" style="width: 92%;"></div>
+                            <div class="np-skeleton np-skeleton--line" style="width: 48%;"></div>
+                        </div>
+                    </div>
+                `;
+            }
+            return html;
+        }
+
+        function setLoading(isLoading) {
+            if (loadingStatus) loadingStatus.hidden = !isLoading;
+            grid.setAttribute('aria-busy', isLoading ? 'true' : 'false');
+            if (isLoading) {
+                if (emptyState) emptyState.hidden = true;
+                if (paginationNav) paginationNav.hidden = true;
+                grid.innerHTML = skeletonCards(Math.min(state.limit, 6));
+            }
+        }
+
+        function renderNews(articles) {
+            if (!articles || articles.length === 0) {
+                grid.innerHTML = '';
+                if (emptyState) emptyState.hidden = false;
+                return;
+            }
+            grid.innerHTML = articles.map(articleCard).join('');
+            if (emptyState) emptyState.hidden = true;
+        }
+
+        function renderError(message) {
+            grid.innerHTML = `
+                <div class="col-12">
+                    <div class="np-error-state">
+                        <div class="np-empty-icon"><i class="bi bi-wifi-off"></i></div>
+                        <h3 class="np-empty-title">We couldn't load the newsroom</h3>
+                        <p class="np-empty-text">${escapeHtml(message || 'Please check your connection and try again.')}</p>
+                        <button type="button" class="btn np-btn-primary" id="retryLoadBtn">
+                            <i class="bi bi-arrow-clockwise me-1"></i>Try again
+                        </button>
+                    </div>
+                </div>
+            `;
+            if (emptyState) emptyState.hidden = true;
+            if (paginationNav) paginationNav.hidden = true;
+            const retryBtn = byId('retryLoadBtn');
+            if (retryBtn) retryBtn.addEventListener('click', function () { loadNews(); });
+        }
+
+        function updateCounter() {
+            if (!newsCounter) return;
+            const total = state.totalItems || 0;
+            newsCounter.textContent = `${total} article${total === 1 ? '' : 's'}`;
+        }
+
+        function updateStats(stats) {
+            if (!stats) return;
+            const articlesEl = byId('statArticles');
+            const sourcesEl = byId('statSources');
+            const countriesEl = byId('statCountries');
+            if (articlesEl && stats.total_articles != null) articlesEl.textContent = Number(stats.total_articles).toLocaleString();
+            if (sourcesEl && stats.total_sources != null) sourcesEl.textContent = Number(stats.total_sources).toLocaleString();
+            if (countriesEl && stats.total_countries != null) countriesEl.textContent = Number(stats.total_countries).toLocaleString();
+        }
+
+        function renderSourceOptions() {
+            if (!sourceSelect) return;
+            const current = state.source || 'all';
+            let html = '<option value="all">All publishers</option>';
+            state.sources.forEach(function (src) {
+                if (!src || !src.name) return;
+                html += `<option value="${escapeHtml(src.name)}">${escapeHtml(src.name)} (${Number(src.count) || 0})</option>`;
+            });
+            sourceSelect.innerHTML = html;
+            const exists = Array.prototype.some.call(sourceSelect.options, function (opt) {
+                return opt.value === current;
+            });
+            if (exists) {
+                sourceSelect.value = current;
+            } else {
+                state.source = 'all';
+                sourceSelect.value = 'all';
+            }
+        }
+
+        function buildPageList(current, total) {
+            const pages = [];
+            if (total <= 7) {
+                for (let i = 1; i <= total; i++) pages.push(i);
+                return pages;
+            }
+            pages.push(1);
+            let start = Math.max(2, current - 1);
+            let end = Math.min(total - 1, current + 1);
+            if (current <= 3) {
+                start = 2;
+                end = 4;
+            }
+            if (current >= total - 2) {
+                start = total - 3;
+                end = total - 1;
+            }
+            if (start > 2) pages.push('...');
+            for (let i = start; i <= end; i++) pages.push(i);
+            if (end < total - 1) pages.push('...');
+            pages.push(total);
+            return pages;
+        }
+
+        function renderPagination() {
+            if (!paginationNav || !paginationList) return;
+            const total = state.totalPages || 0;
+            if (total <= 1) {
+                paginationNav.hidden = true;
+                paginationList.innerHTML = '';
+                return;
+            }
+            paginationNav.hidden = false;
+            const current = Math.min(Math.max(1, state.page), total);
+            let html = `
+                <li class="page-item ${current <= 1 ? 'disabled' : ''}">
+                    <button type="button" class="page-link" data-page="${current - 1}" aria-label="Previous page" ${current <= 1 ? 'disabled' : ''}>
+                        <i class="bi bi-chevron-left"></i>
+                    </button>
+                </li>
+            `;
+            buildPageList(current, total).forEach(function (page) {
+                if (page === '...') {
+                    html += '<li class="page-item np-ellipsis disabled"><span class="page-link">&hellip;</span></li>';
+                } else {
+                    const isActive = page === current;
+                    html += `
+                        <li class="page-item ${isActive ? 'active' : ''}">
+                            <button type="button" class="page-link" data-page="${page}" ${isActive ? 'aria-current="page"' : ''}>${page}</button>
+                        </li>
+                    `;
+                }
+            });
+            html += `
+                <li class="page-item ${current >= total ? 'disabled' : ''}">
+                    <button type="button" class="page-link" data-page="${current + 1}" aria-label="Next page" ${current >= total ? 'disabled' : ''}>
+                        <i class="bi bi-chevron-right"></i>
+                    </button>
+                </li>
+            `;
+            paginationList.innerHTML = html;
+        }
+
+        function updateChips() {
+            if (!categoryChips) return;
+            categoryChips.querySelectorAll('.np-chip').forEach(function (chip) {
+                const isActive = (chip.dataset.category || 'all') === state.category;
+                chip.classList.toggle('is-active', isActive);
+                chip.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+            });
+        }
+
+        function applyStateToControls() {
+            if (searchInput) searchInput.value = state.search;
+            if (clearSearchBtn) clearSearchBtn.hidden = !state.search;
+            if (countrySelect) countrySelect.value = state.country;
+            if (sortSelect) sortSelect.value = state.sort;
+            if (sourceSelect) {
+                const exists = Array.prototype.some.call(sourceSelect.options, function (opt) {
+                    return opt.value === state.source;
+                });
+                if (exists) {
+                    sourceSelect.value = state.source;
+                } else {
+                    state.source = 'all';
+                    sourceSelect.value = 'all';
+                }
+            }
+            updateChips();
+        }
+
+        // -----------------------------------------------------------------
+        // Data loading
+        // -----------------------------------------------------------------
+        async function loadNews() {
+            const seq = ++requestSeq;
+            if (controller) controller.abort();
+            controller = new AbortController();
+            setLoading(true);
+
+            const params = new URLSearchParams();
+            params.set('page', String(state.page));
+            params.set('limit', String(state.limit));
+            if (state.source !== 'all') params.set('source', state.source);
+            if (state.country !== 'all') params.set('country', state.country);
+            if (state.category !== 'all') params.set('category', state.category);
+            if (state.search) params.set('search', state.search);
+            params.set('sort', state.sort);
+
+            try {
+                const response = await fetch(`${API.news}?${params.toString()}`, {
+                    signal: controller.signal,
+                    headers: { 'Accept': 'application/json' }
+                });
+                let data = null;
+                try {
+                    data = await response.json();
+                } catch (err) { /* handled below */ }
+
+                if (!response.ok || !data || !data.success) {
+                    throw new Error((data && data.error) || `Request failed (${response.status})`);
+                }
+                if (seq !== requestSeq) return;
+
+                state.articles = Array.isArray(data.news) ? data.news : [];
+                state.totalItems = Number(data.total_items) || 0;
+                state.totalPages = Number(data.total_pages) || 0;
+                if (state.totalPages > 0 && state.page > state.totalPages) {
+                    state.page = state.totalPages;
+                }
+
+                renderNews(state.articles);
+                renderPagination();
+                updateCounter();
+                syncUrl();
+            } catch (err) {
+                if (err && err.name === 'AbortError') return;
+                if (seq !== requestSeq) return;
+                renderError(err && err.message);
+            } finally {
+                if (seq === requestSeq) setLoading(false);
+            }
+        }
+
+        async function loadSourcesList() {
+            try {
+                const response = await fetch(API.sources, { headers: { 'Accept': 'application/json' } });
+                const data = await response.json();
+                if (data && data.success && Array.isArray(data.sources)) {
+                    state.sources = data.sources;
+                    renderSourceOptions();
+                    applyStateToControls();
+                }
+            } catch (err) {
+                console.warn('Unable to refresh publishers list:', err);
+            }
+        }
+
+        async function refreshStats() {
+            try {
+                const response = await fetch(API.stats, { headers: { 'Accept': 'application/json' } });
+                const data = await response.json();
+                if (data && data.success && data.stats) updateStats(data.stats);
+            } catch (err) {
+                console.warn('Unable to refresh dashboard stats:', err);
+            }
+        }
+
+        // -----------------------------------------------------------------
+        // Markets snapshot
+        // -----------------------------------------------------------------
+        function renderFinancials(data) {
+            const banks = Array.isArray(data.financials) ? data.financials : [];
+            const summary = data.summary || {};
+            const summaryEl = byId('financialSummary');
+            const updatedEl = byId('financialsUpdatedAt');
+
+            if (summaryEl) {
+                const totalInstitutions = Number(summary.total_institutions) || banks.length;
+                const avgChange = Number(summary.avg_change_pct) || 0;
+                const avgCet1 = Number(summary.avg_cet1_ratio_pct) || 0;
+                const gainers = Number(summary.gainers_count) || 0;
+                summaryEl.innerHTML = `
+                    <div class="np-fin-tile">
+                        <span class="np-fin-tile-label">Institutions</span>
+                        <span class="np-fin-tile-value">${escapeHtml(totalInstitutions)}</span>
+                    </div>
+                    <div class="np-fin-tile">
+                        <span class="np-fin-tile-label">Avg daily move</span>
+                        <span class="np-fin-tile-value" style="color: ${avgChange >= 0 ? 'var(--np-success)' : 'var(--np-danger)'}">
+                            ${avgChange >= 0 ? '+' : ''}${escapeHtml(avgChange.toFixed(2))}%
+                        </span>
+                    </div>
+                    <div class="np-fin-tile">
+                        <span class="np-fin-tile-label">Gainers</span>
+                        <span class="np-fin-tile-value">${escapeHtml(gainers)} <span class="fs-6 fw-normal" style="color: var(--np-muted);">of ${escapeHtml(totalInstitutions)}</span></span>
+                    </div>
+                    <div class="np-fin-tile">
+                        <span class="np-fin-tile-label">Avg CET1 ratio</span>
+                        <span class="np-fin-tile-value">${escapeHtml(avgCet1.toFixed(2))}%</span>
+                    </div>
+                `;
+            }
+
+            if (banks.length === 0) {
+                const finGrid = byId('financialsGrid');
+                if (finGrid) {
+                    finGrid.innerHTML = '<div class="np-fin-error">No banking institutions are tracked for this region.</div>';
+                }
+                return;
+            }
+
+            const finGrid = byId('financialsGrid');
+            if (!finGrid) return;
+
+            finGrid.innerHTML = banks.map(function (bank) {
+                const change = Number(bank.change_pct) || 0;
+                const isPositive = change >= 0;
+                const changeHtml = isPositive
+                    ? `<span class="np-change np-change--up"><i class="bi bi-caret-up-fill"></i>+${escapeHtml(change.toFixed(2))}%</span>`
+                    : `<span class="np-change np-change--down"><i class="bi bi-caret-down-fill"></i>${escapeHtml(change.toFixed(2))}%</span>`;
+                const isBullish = bank.status === 'Bullish' || busyStatus(bank.status);
+                const price = Number(bank.price) || 0;
+                const iconClass = String(bank.logo_icon || 'bi-bank').replace(/[^a-zA-Z0-9-]/g, '');
+                return `
+                    <div class="col-12 col-md-6 col-xl-4">
+                        <div class="np-card np-bank-card h-100">
+                            <div class="d-flex align-items-start justify-content-between gap-2 mb-3">
+                                <div class="d-flex align-items-center gap-3">
+                                    <span class="np-bank-icon"><i class="bi ${iconClass}"></i></span>
+                                    <div>
+                                        <div class="np-bank-name">${escapeHtml(bank.name)}</div>
+                                        <span class="np-ticker">${escapeHtml(bank.symbol)}</span>
+                                    </div>
+                                </div>
+                                ${changeHtml}
+                            </div>
+                            <div class="d-flex align-items-baseline gap-2 mb-3">
+                                <span class="np-bank-price">$${escapeHtml(price.toFixed(2))}</span>
+                                <span class="np-status-pill ${isBullish ? 'np-status-pill--bull' : ''}">${escapeHtml(bank.status || 'Neutral')}</span>
+                            </div>
+                            <div class="np-bank-metrics">
+                                <div><span>Market cap</span><strong>${escapeHtml(bank.market_cap)}</strong></div>
+                                <div><span>CET1 ratio</span><strong>${escapeHtml(bank.cet1_ratio)}</strong></div>
+                                <div><span>Total assets</span><strong>${escapeHtml(bank.total_assets)}</strong></div>
+                                <div><span>Net income</span><strong>${escapeHtml(bank.net_income)}</strong></div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            if (updatedEl) {
+                updatedEl.textContent = `${data.country_name || 'Global'} · ${data.updated_at || ''}`;
+            }
+        }
+
+        function busyStatus(status) {
+            const text = String(status || '').toLowerCase();
+            return text.indexOf('buy') !== -1;
+        }
+
+        async function loadFinancials(showNotice) {
+            const finGrid = byId('financialsGrid');
+            if (!finGrid) return;
+            if (showNotice) showToast('Refreshing banking snapshot…', 'info');
+
+            try {
+                const response = await fetch(`${API.financials}?country=${encodeURIComponent(state.country)}`, {
+                    headers: { 'Accept': 'application/json' }
+                });
+                let data = null;
+                try {
+                    data = await response.json();
+                } catch (err) { /* handled below */ }
+                if (!response.ok || !data || !data.success) {
+                    throw new Error('Financial data unavailable');
+                }
+                renderFinancials(data);
+            } catch (err) {
+                finGrid.innerHTML = '<div class="np-fin-error"><i class="bi bi-graph-down-arrow me-2"></i>Market snapshot is unavailable right now.</div>';
+                const summaryEl = byId('financialSummary');
+                if (summaryEl) summaryEl.innerHTML = '';
+                const updatedEl = byId('financialsUpdatedAt');
+                if (updatedEl) updatedEl.textContent = '';
+            }
+        }
+
+        // -----------------------------------------------------------------
+        // Filter interactions
+        // -----------------------------------------------------------------
+        function triggerSearch() {
+            clearTimeout(searchTimer);
+            state.search = searchInput ? searchInput.value.trim() : '';
+            state.page = 1;
+            loadNews();
+        }
+
+        function resetFilters(announce) {
+            clearTimeout(searchTimer);
+            state.page = 1;
+            state.source = 'all';
+            state.country = 'all';
+            state.category = 'all';
+            state.search = '';
+            state.sort = 'newest';
+            applyStateToControls();
+            loadNews();
+            loadFinancials();
+            if (announce !== false) showToast('Filters cleared. Showing every story.', 'info');
+        }
+
+        if (searchInput) {
+            searchInput.addEventListener('input', function () {
+                if (clearSearchBtn) clearSearchBtn.hidden = searchInput.value.length === 0;
+                clearTimeout(searchTimer);
+                searchTimer = setTimeout(triggerSearch, 350);
+            });
+            searchInput.addEventListener('keydown', function (event) {
+                if (event.key === 'Enter') {
+                    event.preventDefault();
+                    triggerSearch();
+                } else if (event.key === 'Escape') {
+                    searchInput.value = '';
+                    if (clearSearchBtn) clearSearchBtn.hidden = true;
+                    triggerSearch();
+                }
+            });
+        }
+
+        if (searchForm) {
+            searchForm.addEventListener('submit', function (event) {
+                event.preventDefault();
+                triggerSearch();
+            });
+        }
+
+        if (clearSearchBtn) {
+            clearSearchBtn.addEventListener('click', function () {
+                if (searchInput) {
+                    searchInput.value = '';
+                    searchInput.focus();
+                }
+                clearSearchBtn.hidden = true;
+                triggerSearch();
+            });
+        }
+
+        if (countrySelect) {
+            countrySelect.addEventListener('change', function (event) {
+                state.country = event.target.value;
+                state.page = 1;
+                loadNews();
+                loadFinancials();
+            });
+        }
+
+        if (sourceSelect) {
+            sourceSelect.addEventListener('change', function (event) {
+                state.source = event.target.value;
+                state.page = 1;
+                loadNews();
+            });
+        }
+
+        if (sortSelect) {
+            sortSelect.addEventListener('change', function (event) {
+                state.sort = event.target.value;
+                state.page = 1;
+                loadNews();
+            });
+        }
+
+        if (resetFiltersBtn) {
+            resetFiltersBtn.addEventListener('click', function () { resetFilters(true); });
+        }
+        if (emptyStateResetBtn) {
+            emptyStateResetBtn.addEventListener('click', function () { resetFilters(true); });
+        }
+
+        if (categoryChips) {
+            categoryChips.addEventListener('click', function (event) {
+                const chip = event.target.closest('.np-chip');
+                if (!chip) return;
+                const category = chip.dataset.category || 'all';
+                if (category === state.category) return;
+                state.category = category;
+                state.page = 1;
+                updateChips();
+                loadNews();
+            });
+        }
+
+        if (paginationList) {
+            paginationList.addEventListener('click', function (event) {
+                const btn = event.target.closest('button[data-page]');
+                if (!btn || btn.disabled) return;
+                const target = parseInt(btn.dataset.page, 10);
+                if (!Number.isFinite(target) || target < 1 || target > state.totalPages || target === state.page) return;
+                state.page = target;
+                loadNews();
+                const section = byId('top-stories');
+                if (section) {
+                    section.scrollIntoView({
+                        behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+                        block: 'start'
+                    });
+                }
+            });
+        }
+
+        const refreshFinancialsBtn = byId('refreshFinancialsBtn');
+        if (refreshFinancialsBtn) {
+            refreshFinancialsBtn.addEventListener('click', function () {
+                loadFinancials(true);
+            });
+        }
+
+        // Scrape from empty state triggers the shared header button logic.
+        function triggerScrapeFromEmptyState() {
+            const headerBtn = byId('scrapeBtn');
+            if (headerBtn) headerBtn.click();
+        }
+        if (emptyStateScrapeBtn) {
+            emptyStateScrapeBtn.addEventListener('click', triggerScrapeFromEmptyState);
+        }
+
+        // -----------------------------------------------------------------
+        // Initial hydration
+        // -----------------------------------------------------------------
+        const urlState = readUrlState();
+
+        if (initialData) {
+            if (Array.isArray(initialData.sources)) state.sources = initialData.sources;
+            state.limit = Number(initialData.limit) || state.limit;
+            state.totalItems = Number(initialData.total_items) || 0;
+            state.totalPages = Number(initialData.total_pages) || 0;
+            state.articles = Array.isArray(initialData.news) ? initialData.news : [];
+            if (initialData.stats) updateStats(initialData.stats);
+            renderSourceOptions();
+        }
+
+        if (urlState.hasAny) {
+            state.page = urlState.page;
+            state.source = urlState.source;
+            state.country = urlState.country;
+            state.category = urlState.category;
+            state.search = urlState.search;
+            state.sort = urlState.sort;
+            applyStateToControls();
+            loadNews();
+        } else if (initialData) {
+            renderNews(state.articles);
+            renderPagination();
+            updateCounter();
+            applyStateToControls();
+        } else {
+            updateCounter();
+            loadNews();
+        }
+
+        loadFinancials();
+
+        return {
+            refreshAfterScrape: async function () {
+                state.page = 1;
+                await Promise.allSettled([loadSourcesList(), refreshStats()]);
+                await loadNews();
+                loadFinancials();
+            }
+        };
+    }
+
+    // ---------------------------------------------------------------------
+    // Bootstrap
+    // ---------------------------------------------------------------------
+    document.addEventListener('DOMContentLoaded', function () {
+        initTheme();
+        const showToast = createToast();
+        let dashboard = null;
+
+        initScrapeButton(showToast, function () {
+            if (dashboard && typeof dashboard.refreshAfterScrape === 'function') {
+                dashboard.refreshAfterScrape();
+            }
+        });
+
+        dashboard = initDashboard(showToast);
+    });
+})();

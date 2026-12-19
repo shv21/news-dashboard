@@ -97,3 +97,18 @@ All changes have been committed and pushed to your remote repository:
 | **F** | `URL` | Direct Article Link (Primary Unique Identifier) |
 | **G** | `Summary` | Clean text summary of news story |
 | **H** | `Scraped At` | Ingestion timestamp (`YYYY-MM-DD HH:MM:SS`) |
+
+---
+
+## Current Behavior Update
+
+The notes above describe the original Google Sheets integration work and are kept as a historical record. Current behavior supersedes some earlier details:
+
+- **Scraping scope:** `ScraperManager` registers only **BBC News** and **Times of India**. The other legacy scraper modules are not executed.
+- **No import-time side effects:** `create_app()` performs no network requests, no automatic seeding, and starts no background threads. This keeps tests and serverless deployments (`api/index.py`) safe.
+- **Background thread:** starts only when `app.py` runs as the main program, runs a cycle after a brief delay and then every `SCRAPER_INTERVAL_SECONDS` (default 3600 s). Set `DISABLE_BACKGROUND_SCRAPER=1` to opt out. Manual ingestion is available via `POST /api/scrape`.
+- **Scraper reliability:** cycles are guarded by a shared lock (overlapping calls return HTTP 409), duplicate URLs are skipped in-batch and against the database, and candidate URLs are validated concurrently (404/410 responses are skipped).
+- **UI redesign:** the frontend now uses a shared `base.html` layout with a modern responsive editorial design, server-rendered initial articles, category chips, region/publisher/sort filters, live search, pagination, light/dark theme toggle, toast notifications, article detail pages with related stories, and a banking-sector snapshot panel (`/api/financials` is backed by static configuration data, not live market prices).
+- **API additions:** `/api/stats` and category filtering on `/api/news`; pagination is clamped; unmatched `/api/*` routes return JSON errors.
+- **Tests:** the pytest suite uses in-memory SQLite and does not access the network.
+- **Credentials:** never commit `credentials.json` or `.env`; both are gitignored. Use `.env.example` as a template.

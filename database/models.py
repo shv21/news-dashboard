@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 
 from database.database import db
+from utils import classify_category
 
 
 def utc_now() -> datetime:
@@ -37,6 +38,13 @@ class News(db.Model):
     )
     created_at: Optional[datetime] = db.Column(db.DateTime, default=utc_now)
 
+    @property
+    def category(self) -> str:
+        """Return the automatically classified editorial category."""
+        return classify_category(
+            self.title or "", self.summary or "", self.article_url or ""
+        )
+
     def to_dict(self) -> Dict[str, Any]:
         """Serialize News model instance to a dictionary for API JSON responses.
 
@@ -58,6 +66,7 @@ class News(db.Model):
             "id": self.id,
             "title": self.title,
             "source": self.source,
+            "category": self.category,
             "published_date": pub_date_str,
             "summary": self.summary,
             "image_url": self.image_url,
@@ -70,4 +79,3 @@ class News(db.Model):
         """Return developer-friendly string representation of News object."""
         title_snippet: str = self.title[:30] if self.title else "Untitled"
         return f"<News id={self.id} title='{title_snippet}' source='{self.source}'>"
-

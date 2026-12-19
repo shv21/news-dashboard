@@ -16,6 +16,7 @@ credentials.json
 # Database
 data/*.db
 data/news.db
+*.db-journal
 
 # IDE / Editor settings
 .vscode/

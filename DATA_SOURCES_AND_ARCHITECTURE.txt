@@ -2,117 +2,94 @@
 NEWS PULSE - DATA SOURCES, APIS & SYSTEM ARCHITECTURE DOCUMENTATION
 ================================================================================
 
+This plain-text file is a mirror of DATA_SOURCES_AND_ARCHITECTURE.md.
+
 1. DATA SOURCES & SCRAPED WEBSITES
 --------------------------------------------------------------------------------
-The website automatically collects news from 9 global news publishers across 7 countries:
+Only two publishers are currently registered in ScraperManager and scraped:
 
-1. BBC News (United Kingdom 🇬🇧)
-   - Feed URL: http://feeds.bbci.co.uk/news/rss.xml
-   - Country Code: UK
-   - Method: RSS XML parsed via feedparser + BeautifulSoup HTML summary parser.
+1. BBC News (United Kingdom, country code UK)
+   - Feed URL: https://feeds.bbci.co.uk/news/rss.xml
+   - Method: RSS XML parsed via feedparser + BeautifulSoup HTML summary cleaning.
 
-2. TechCrunch (United States 🇺🇸)
-   - Feed URL: https://techcrunch.com/feed/
-   - Country Code: US
-   - Method: RSS feed with media:content, enclosure, and <img> tag extraction.
-
-3. The Verge (United States 🇺🇸)
-   - Feed URL: https://www.theverge.com/rss/index.xml
-   - Country Code: US
-   - Method: Technology Atom/RSS feed parser with featured image extraction.
-
-4. Wired (United States 🇺🇸)
-   - Feed URL: https://www.wired.com/feed/rss
-   - Country Code: US
-   - Method: Technology & digital culture RSS feed scraper.
-
-5. Times of India (India 🇮🇳)
+2. Times of India (India, country code IN)
    - Feed URL: https://timesofindia.indiatimes.com/rssfeedstopstories.cms
-   - Country Code: IN
-   - Method: RSS feed scraper for Indian & South Asian national headlines.
+   - Method: RSS/Atom XML parsed via feedparser; top Indian and world headlines.
 
-6. CBC News / Global News (Canada 🇨🇦)
-   - Feed URL: https://globalnews.ca/feed/
-   - Country Code: CA
-   - Method: Canadian breaking news RSS feed scraper.
+Note: config.py still defines feed defaults for TechCrunch, The Verge, Wired,
+CBC/Global News, ABC Australia, DW Germany, and Japan Today, and legacy scraper
+modules remain under scraper/, but they are NOT registered or executed.
 
-7. ABC News Australia (Australia 🇦🇺)
-   - Feed URL: https://www.abc.net.au/news/feed/51120/rss.xml
-   - Country Code: AU
-   - Method: Australian national news feed parser.
+Fallback images:
+- When a feed item lacks an image, the UI uses a deterministic Picsum placeholder
+  seeded by article ID and retries that fallback if loading fails.
 
-8. DW News - Deutsche Welle (Germany 🇩🇪)
-   - Feed URL: https://rss.dw.com/xml/rss-en-all
-   - Country Code: DE
-   - Method: European & German international news RSS feed scraper.
+Banking snapshot data:
+- The Markets section renders a curated static snapshot defined in
+  Config.FINANCIALS_BY_COUNTRY (IN, US, UK, CA, AU, DE, JP).
+- It is NOT a live market data feed. Summary metrics are computed at request
+  time by FinancialService; updated_at is the time the snapshot was served.
 
-9. Japan Today (Japan 🇯🇵)
-   - Feed URL: https://japantoday.com/feed
-   - Country Code: JP
-   - Method: Japanese national and East Asian news feed parser.
-
-FALLBACK IMAGE SOURCES:
-- Unsplash CDN (https://images.unsplash.com)
-- Picsum Photos (https://picsum.photos/seed/{hash}/600/400): Generates deterministic, 
-  100% unique seed fallback images based on the MD5 hash of an article URL/title.
-
-
-2. APIS & ENDPOINT REFERENCE
+2. INTERNAL REST API ENDPOINTS
 --------------------------------------------------------------------------------
-The backend provides the following REST API endpoints:
+All endpoints use the /api prefix. Timestamps are naive UTC strings.
 
-• GET /api/news
-  Description: Returns paginated news articles from SQLite database.
-  Query Parameters:
-    - page (int): Page number (default: 1)
-    - limit (int): Items per page (default: 9)
-    - source (string): Filter by news publisher (e.g., 'BBC News', 'TechCrunch')
-    - country (string): Filter by country code ('US', 'UK', 'IN', 'CA', 'AU', 'DE', 'JP')
-    - search / q (string): Keyword search matching article titles or summaries
-    - sort (string): Sorting order ('newest' or 'oldest')
+GET /api/news
+  Query params:
+    page      int     Page number, minimum 1 (default 1)
+    limit     int     Page size, clamped to 1..60 (default 9)
+    source    string  Substring match on publisher name
+    country   string  Country code: US, UK, IN, CA, AU, DE, JP
+    category  string  Sports, Culture & Arts, Technology, Business, Politics,
+                      General, or all (unknown values match zero rows)
+    search/q  string  Case-insensitive substring match on title or summary
+    sort      string  newest (default) or oldest
+  Returns success, page, limit, total_items, total_pages, has_next, has_prev,
+  and news (each item includes computed category).
 
-• GET /api/news/<id>
-  Description: Retrieves full details of a specific news article by ID.
+GET /api/news/<id>
+  Returns one article or JSON 404.
 
-• GET /api/source/<source_name>
-  Description: Retrieves all articles from a specific publisher.
+GET /api/source/<source_name>
+  Paginated articles for a publisher (substring match).
 
-• GET /api/sources
-  Description: Returns a list of all available news sources with total article counts.
+GET /api/sources
+  Publishers in DB with article counts, ordered by count descending.
 
-• POST /api/scrape
-  Description: Manually triggers all 9 scrapers to fetch fresh articles, deduplicate entries, 
-               check HTTP link status, and store new items in SQLite.
+GET /api/stats
+  total_articles, total_sources, total_countries, latest_published.
 
-• GET /api/financials
-  Description: Returns financial market metrics for major banking institutions categorized 
-               by country (Stock Price, Change %, Market Cap, Total Assets, Net Income, CET1 ratio).
+GET /api/financials?country=IN|US|UK|CA|AU|DE|JP|ALL
+  Returns curated bank snapshot rows, summary metrics, and updated_at.
 
+POST /api/scrape
+  Triggers a scrape cycle immediately. Returns stats (total_extracted,
+  new_added, duplicates_skipped, invalid_skipped, errors, per-source counts).
+  Returns HTTP 409 if a scrape cycle is already running.
 
-3. HOW THIS WEBSITE WORKS (ARCHITECTURE & WORKFLOW)
+Errors:
+  Unmatched /api/* routes return JSON 404; unsupported API methods return JSON
+  405; unexpected API errors return JSON 500. Non-API routes render custom HTML
+  404/500 pages.
+
+3. ARCHITECTURE & EXECUTION FLOW
 --------------------------------------------------------------------------------
-A. DATA COLLECTION (Scraper Engine):
-   - Managed by `ScraperManager` in `scraper/scraper_manager.py`.
-   - Executes individual scrapers sequentially (BBC, TechCrunch, The Verge, Wired, 
-     Times of India, Global News, ABC Australia, DW Germany, Japan Today).
-   - Performs requests with custom User-Agent headers, 10s timeouts, and retries.
-   - Cleans HTML markup from text using BeautifulSoup4.
-   - Verifies links using HTTP HEAD requests to filter out broken 404 links.
+- Feedparser fetches RSS entries for BBC News and Times of India.
+- ScraperManager:
+    * deduplicates by article_url (within batch and against SQLite)
+    * validates URLs concurrently with ThreadPoolExecutor (HEAD; 404/410 skip)
+    * guards scrape cycles with a shared lock
+    * optionally syncs articles to Google Sheets without blocking failures
+- SQLite stores News rows (Flask-SQLAlchemy). Category is computed, not stored.
+- app.py create_app() sets up routes and database schema with NO network calls
+  and NO background threads (safe for tests and serverless entrypoints).
+- Running `python app.py` starts an optional daemon thread that performs a scrape
+  cycle after a short delay and then hourly (SCRAPER_INTERVAL_SECONDS, min 60).
+  Set DISABLE_BACKGROUND_SCRAPER=1 to turn it off.
+- Frontend: base.html shared layout; index.html server-renders the first page
+  and embeds initialData JSON. app.js handles live search (350 ms debounce),
+  category chips, region/publisher filters, sort, pagination, markets panel,
+  light/dark theme toggle, skeletons, empty/error states, and toast messages.
+  Filter state is synced to URL query parameters.
 
-B. DEDUPLICATION & DATABASE PERSISTENCE:
-   - Database: SQLite file located at `data/news.db` (auto-managed by Flask-SQLAlchemy).
-   - Enforces unique constraints on `article_url` to prevent duplicate articles.
-
-C. BACKEND WEB SERVER & ROUTING:
-   - Built with Python 3 & Flask framework using application factory pattern (`app.py`).
-   - Modular Flask Blueprints: `routes/api.py` (REST API) and `routes/views.py` (Jinja2 HTML rendering).
-   - Auto-seeds DB with initial scrape on first startup if empty.
-   - Enables CORS headers (`Access-Control-Allow-Origin: *`) for frontend integration.
-
-D. FRONTEND USER INTERFACE:
-   - Jinja2 layouts (`templates/base.html`, `templates/index.html`, `templates/article.html`).
-   - Bootstrap 5 & glassmorphism visual styling (`static/css/style.css`).
-   - Controller script `static/js/app.js` manages asynchronous `fetch()` API calls, 
-     live search debouncing (350ms), dropdown filters, pagination, toast notifications, 
-     and bank financial ticker updates.
 ================================================================================

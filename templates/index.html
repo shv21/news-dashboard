@@ -1,196 +1,199 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Real-time multi-source news aggregator automatically collecting and curating latest breaking news.">
-    <title>News Pulse - Multi-Source News Aggregator</title>
+{% extends "base.html" %}
+{% from "_macros.html" import article_card, country_flag as flag_for_country %}
+{% set active_page = 'home' %}
 
-    <!-- Google Fonts (Inter) -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+{% block title %}News Pulse — Global Newsroom{% endblock %}
 
-    <!-- Bootstrap 5 CSS & Icons CDN -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+{% block content %}
+<div class="container np-container">
 
-    <!-- Custom CSS Stylesheet -->
-    <link rel="stylesheet" href="../static/css/style.css">
-    <link rel="stylesheet" href="/static/css/style.css">
-</head>
-<body class="bg-light text-dark">
+    <!-- Hero / Search -->
+    <section class="np-hero mb-4 mb-lg-5" aria-labelledby="heroHeading">
+        <div class="np-hero-glow np-hero-glow--one" aria-hidden="true"></div>
+        <div class="np-hero-glow np-hero-glow--two" aria-hidden="true"></div>
 
-    <!-- Navigation Bar -->
-    <nav class="navbar navbar-expand-lg sticky-top custom-navbar">
-        <div class="container">
-            <a class="navbar-brand d-flex align-items-center gap-2 fw-bold text-primary" href="/">
-                <div class="brand-icon">
-                    <i class="bi bi-newspaper"></i>
-                </div>
-                <span>News Pulse</span>
-            </a>
+        <div class="row g-4 align-items-center position-relative">
+            <div class="col-lg-8">
+                <span class="np-eyebrow">
+                    <span class="np-live-dot" aria-hidden="true"></span>
+                    Live newsroom &middot; updated automatically
+                </span>
+                <h1 class="np-hero-title" id="heroHeading">
+                    Stay ahead of the story,<br>
+                    <em>beautifully distilled.</em>
+                </h1>
+                <p class="np-hero-subtitle">
+                    Breaking headlines from trusted publishers around the world, gathered in one
+                    calm, fast, and readable place.
+                </p>
 
-            <button class="navbar-toggler border-0 shadow-none" type="button" data-bs-toggle="collapse" data-bs-target="#navbarContent">
-                <span class="navbar-toggler-icon"></span>
-            </button>
-
-            <div class="collapse navbar-collapse" id="navbarContent">
-                <div class="me-auto"></div>
-
-                <!-- Scrape / Sync Button -->
-                <div class="d-flex align-items-center gap-3">
-                    <button id="scrapeBtn" class="btn btn-outline-primary rounded-pill btn-scrape d-flex align-items-center gap-2 px-3 py-2">
-                        <i class="bi bi-arrow-repeat spin-icon" id="scrapeSpinner" style="display:none;"></i>
-                        <i class="bi bi-cloud-arrow-down" id="scrapeIcon"></i>
-                        <span>Sync News Database</span>
+                <form class="np-search" id="searchForm" role="search" onsubmit="return false;">
+                    <i class="bi bi-search np-search-icon" aria-hidden="true"></i>
+                    <label for="searchInput" class="visually-hidden">Search news articles</label>
+                    <input type="search" id="searchInput" class="np-search-input"
+                           placeholder="Search headlines, topics, keywords…" autocomplete="off">
+                    <button type="button" id="clearSearchBtn" class="np-search-clear" aria-label="Clear search" hidden>
+                        <i class="bi bi-x-lg"></i>
                     </button>
+                    <button type="submit" class="np-search-submit d-none d-sm-inline-flex">
+                        <i class="bi bi-arrow-right"></i>
+                    </button>
+                </form>
+
+                <div class="np-chips" id="categoryChips" role="group" aria-label="Filter by category">
+                    <button type="button" class="np-chip is-active" data-category="all" aria-pressed="true">All stories</button>
+                    <button type="button" class="np-chip" data-category="Politics" aria-pressed="false">Politics</button>
+                    <button type="button" class="np-chip" data-category="Business" aria-pressed="false">Business</button>
+                    <button type="button" class="np-chip" data-category="Technology" aria-pressed="false">Technology</button>
+                    <button type="button" class="np-chip" data-category="Sports" aria-pressed="false">Sports</button>
+                    <button type="button" class="np-chip" data-category="Culture &amp; Arts" aria-pressed="false">Culture &amp; Arts</button>
+                    <button type="button" class="np-chip" data-category="General" aria-pressed="false">General</button>
                 </div>
             </div>
-        </div>
-    </nav>
 
-    <!-- Main Container -->
-    <main class="container py-4">
-
-
-
-        <!-- Search & Filter Controls Header -->
-        <section class="hero-section mb-4 p-4 rounded-4 bg-white border shadow-sm">
-            <div class="row g-3 align-items-center">
-                <div class="col-lg-4 col-md-6">
-                    <label for="searchInput" class="form-label small text-uppercase text-muted fw-bold mb-1">
-                        <i class="bi bi-search me-1"></i> Search Articles
-                    </label>
-                    <div class="input-group">
-                        <span class="input-group-text bg-light border-end-0">
-                            <i class="bi bi-search text-secondary"></i>
-                        </span>
-                        <input type="text" id="searchInput" class="form-control bg-light border-start-0 ps-0" placeholder="Type keywords (e.g. AI, Climate, Tech)..." autocomplete="off">
-                        <button class="btn btn-outline-secondary d-none" type="button" id="clearSearchBtn">
-                            <i class="bi bi-x-lg"></i>
-                        </button>
-                    </div>
-                </div>
-
-                <div class="col-lg-3 col-md-3">
-                    <label for="countrySelect" class="form-label small text-uppercase text-muted fw-bold mb-1">
-                        <i class="bi bi-globe-americas me-1"></i> Country / Region
-                    </label>
-                    <select id="countrySelect" class="form-select bg-light">
-                        <option value="all" selected>🌍 All Countries / Global</option>
-                        <option value="US">🇺🇸 United States (US)</option>
-                        <option value="UK">🇬🇧 United Kingdom (UK)</option>
-                        <option value="IN">🇮🇳 India (IN)</option>
-                        <option value="CA">🇨🇦 Canada (CA)</option>
-                        <option value="AU">🇦🇺 Australia (AU)</option>
-                        <option value="DE">🇩🇪 Germany (DE)</option>
-                        <option value="JP">🇯🇵 Japan (JP)</option>
-                    </select>
-                </div>
-
-                <div class="col-lg-2 col-md-3">
-                    <label for="sourceSelect" class="form-label small text-uppercase text-muted fw-bold mb-1">
-                        <i class="bi bi-funnel me-1"></i> News Source
-                    </label>
-                    <select id="sourceSelect" class="form-select bg-light">
-                        <option value="all" selected>All Sources</option>
-                        <option value="BBC News">BBC News (UK)</option>
-                        <option value="TechCrunch">TechCrunch (US)</option>
-                        <option value="The Verge">The Verge (US)</option>
-                        <option value="Wired">Wired (US)</option>
-                        <option value="Times of India">Times of India (IN)</option>
-                        <option value="CBC News">CBC News (CA)</option>
-                        <option value="ABC News Australia">ABC News (AU)</option>
-                        <option value="DW News">DW News (DE)</option>
-                        <option value="Japan Today">Japan Today (JP)</option>
-                    </select>
-                </div>
-
-                <div class="col-lg-2 col-md-3">
-                    <label for="sortSelect" class="form-label small text-uppercase text-muted fw-bold mb-1">
-                        <i class="bi bi-sort-down me-1"></i> Sort By
-                    </label>
-                    <select id="sortSelect" class="form-select bg-light">
-                        <option value="newest" selected>Newest First</option>
-                        <option value="oldest">Oldest First</option>
-                    </select>
-                </div>
-
-                <div class="col-lg-1 col-md-12 text-lg-end d-flex align-items-end">
-                    <div class="w-100 mt-2 mt-lg-0">
-                        <div class="text-muted small mb-1 d-none d-lg-block">&nbsp;</div>
-                        <button id="resetFiltersBtn" class="btn btn-light border w-100 text-secondary px-2" title="Reset Filters">
-                            <i class="bi bi-arrow-counterclockwise"></i>
-                        </button>
+            <div class="col-lg-4">
+                <div class="np-hero-panel">
+                    <div class="np-hero-panel-title">Newsroom at a glance</div>
+                    <div class="np-stat-grid">
+                        <div class="np-stat">
+                            <span class="np-stat-value" id="statArticles">{{ total_count }}</span>
+                            <span class="np-stat-label">Articles</span>
+                        </div>
+                        <div class="np-stat">
+                            <span class="np-stat-value" id="statSources">{{ sources|length }}</span>
+                            <span class="np-stat-label">Publishers</span>
+                        </div>
+                        <div class="np-stat">
+                            <span class="np-stat-value" id="statCountries">{{ initial_data.stats.total_countries }}</span>
+                            <span class="np-stat-label">Countries</span>
+                        </div>
+                        <div class="np-stat">
+                            <span class="np-stat-value"><i class="bi bi-lightning-charge-fill"></i></span>
+                            <span class="np-stat-label">Hourly refresh</span>
+                        </div>
                     </div>
                 </div>
             </div>
-        </section>
+        </div>
+    </section>
 
-        <!-- Active Filter Status & Item Counter -->
-        <div class="d-flex align-items-center justify-content-between mb-3 px-1">
-            <div class="d-flex align-items-center gap-2">
-                <h5 class="fw-bold mb-0 text-dark" id="resultsTitle">Latest News</h5>
-                <span class="badge bg-primary rounded-pill fs-7" id="newsCounter">0 articles</span>
+    <!-- Top Stories -->
+    <section id="top-stories" class="np-section" aria-labelledby="storiesHeading">
+        <div class="np-section-head">
+            <div>
+                <span class="np-eyebrow np-eyebrow--light">Latest dispatches</span>
+                <h2 class="np-section-title" id="storiesHeading">Top Stories</h2>
             </div>
-            <div id="loadingStatus" class="spinner-border spinner-border-sm text-primary" role="status" style="display: none;">
-                <span class="visually-hidden">Loading...</span>
+            <div class="np-results-meta">
+                <span class="np-count-pill" id="newsCounter">{{ total_count }} article{{ '' if total_count == 1 else 's' }}</span>
+                <span class="np-loading" id="loadingStatus" role="status" hidden>
+                    <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                    Updating…
+                </span>
             </div>
         </div>
 
-        <!-- News Cards Container Grid -->
-        <div id="newsGrid" class="row g-4">
-            <!-- News cards will be dynamically injected here via JavaScript -->
+        <div class="np-filters" role="group" aria-label="News filters">
+            <div class="np-filter">
+                <label for="countrySelect"><i class="bi bi-globe2"></i> Region</label>
+                <select id="countrySelect" class="form-select np-select">
+                    <option value="all" selected>All regions</option>
+                    <option value="US">United States (US)</option>
+                    <option value="UK">United Kingdom (UK)</option>
+                    <option value="IN">India (IN)</option>
+                    <option value="CA">Canada (CA)</option>
+                    <option value="AU">Australia (AU)</option>
+                    <option value="DE">Germany (DE)</option>
+                    <option value="JP">Japan (JP)</option>
+                </select>
+            </div>
+            <div class="np-filter">
+                <label for="sourceSelect"><i class="bi bi-broadcast"></i> Publisher</label>
+                <select id="sourceSelect" class="form-select np-select">
+                    <option value="all" selected>All publishers</option>
+                    {% for src in sources %}
+                    <option value="{{ src.name }}">{{ src.name }} ({{ src.count }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="np-filter np-filter--sort">
+                <label for="sortSelect"><i class="bi bi-sort-down"></i> Sort</label>
+                <select id="sortSelect" class="form-select np-select">
+                    <option value="newest" selected>Newest first</option>
+                    <option value="oldest">Oldest first</option>
+                </select>
+            </div>
+            <div class="np-filter np-filter--action">
+                <button id="resetFiltersBtn" class="btn np-btn-soft w-100" type="button" title="Reset all filters">
+                    <i class="bi bi-arrow-counterclockwise me-1"></i>Reset
+                </button>
+            </div>
         </div>
 
-        <!-- Empty State Container -->
-        <div id="emptyState" class="text-center py-5 my-4 bg-white rounded-4 border shadow-sm" style="display: none;">
-            <div class="display-1 text-muted mb-3">
-                <i class="bi bi-newspaper"></i>
-            </div>
-            <h4 class="fw-bold text-dark mb-2">No News Articles Found</h4>
-            <p class="text-secondary max-w-md mx-auto mb-4">
-                We couldn't find any news matching your criteria. Try adjusting your search query or fetch data from your API.
+        <!-- Server-rendered initial articles (progressively enhanced by JS) -->
+        <div id="newsGrid" class="row g-4" aria-live="polite">
+            {% if news %}
+                {% for article in news %}
+                    {{ article_card(article) }}
+                {% endfor %}
+            {% endif %}
+        </div>
+
+        <!-- Empty State -->
+        <div id="emptyState" class="np-empty" {% if news %}hidden{% endif %}>
+            <div class="np-empty-icon"><i class="bi bi-newspaper"></i></div>
+            <h3 class="np-empty-title">No stories match those filters</h3>
+            <p class="np-empty-text">
+                Try a different keyword, region, or publisher — or fetch the latest headlines to
+                refresh the newsroom.
             </p>
-            <button id="emptyStateScrapeBtn" class="btn btn-primary rounded-pill px-4 py-2">
-                <i class="bi bi-cloud-arrow-down me-2"></i> Load News Data
-            </button>
+            <div class="d-flex flex-wrap justify-content-center gap-2">
+                <button id="emptyStateResetBtn" class="btn np-btn-soft" type="button">
+                    <i class="bi bi-arrow-counterclockwise me-1"></i>Clear filters
+                </button>
+                <button id="emptyStateScrapeBtn" class="btn np-btn-primary" type="button">
+                    <i class="bi bi-cloud-arrow-down me-1"></i>Fetch latest news
+                </button>
+            </div>
         </div>
 
-        <!-- Pagination Navigation -->
-        <nav class="my-5" id="paginationNav" style="display: none;">
-            <ul class="pagination justify-content-center gap-1" id="paginationList">
-                <!-- Pagination buttons injected via JS -->
-            </ul>
+        <!-- Pagination -->
+        <nav class="np-pagination-wrap" id="paginationNav" aria-label="News pagination" hidden>
+            <ul class="pagination np-pagination" id="paginationList"></ul>
         </nav>
-    </main>
+    </section>
 
-    <!-- Toast Notification Container -->
-    <div class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1100;">
-        <div id="liveToast" class="toast align-items-center text-white border-0 shadow-lg" role="alert" aria-live="assertive" aria-atomic="true">
-            <div class="d-flex">
-                <div class="toast-body" id="toastMessage">
-                    Action executed.
+    <!-- Banking & Markets -->
+    <section id="markets" class="np-section np-market-section" aria-labelledby="marketsHeading">
+        <div class="np-section-head">
+            <div>
+                <span class="np-eyebrow np-eyebrow--light">Markets</span>
+                <h2 class="np-section-title" id="marketsHeading">Banking sector snapshot</h2>
+                <p class="np-section-subtitle">Key institutions across tracked regions, synced with your region filter.</p>
+            </div>
+            <div class="np-results-meta">
+                <span class="np-updated" id="financialsUpdatedAt"></span>
+                <button id="refreshFinancialsBtn" class="btn np-btn-soft btn-sm" type="button">
+                    <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+                </button>
+            </div>
+        </div>
+
+        <div id="financialSummary" class="np-fin-summary" aria-live="polite"></div>
+        <div id="financialsGrid" class="row g-3">
+            {% for _ in range(3) %}
+            <div class="col-12 col-md-6 col-xl-4">
+                <div class="np-card np-bank-card h-100 np-skeleton-card" aria-hidden="true">
+                    <div class="np-skeleton np-skeleton--line" style="width: 55%;"></div>
+                    <div class="np-skeleton np-skeleton--line" style="width: 35%; height: 1.6rem;"></div>
+                    <div class="np-skeleton np-skeleton--line" style="width: 90%;"></div>
+                    <div class="np-skeleton np-skeleton--line" style="width: 75%;"></div>
                 </div>
-                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
             </div>
+            {% endfor %}
         </div>
-    </div>
+    </section>
+</div>
 
-    <!-- Footer -->
-    <footer class="footer mt-auto py-4 bg-white border-top">
-        <div class="container text-center">
-            <div class="text-muted small">
-                &copy; 2026 News Pulse Aggregator. Powered by Python, Flask, & SQLite.
-            </div>
-        </div>
-    </footer>
-
-    <!-- Bootstrap 5 JS Bundle CDN -->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-
-    <!-- App JavaScript Controller -->
-    <script src="/static/js/app.js?v=2.1"></script>
-</body>
-</html>
+<script id="initialData" type="application/json">{{ initial_data|tojson }}</script>
+{% endblock %}

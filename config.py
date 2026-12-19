@@ -58,6 +58,15 @@ class Config:
         os.environ.get("SCRAPER_REQUEST_TIMEOUT", "10")
     )
     SCRAPER_MAX_RETRIES: int = int(os.environ.get("SCRAPER_MAX_RETRIES", "3"))
+    SCRAPER_INTERVAL_SECONDS: int = int(
+        os.environ.get("SCRAPER_INTERVAL_SECONDS", "3600")
+    )
+    SCRAPER_VALIDATION_WORKERS: int = int(
+        os.environ.get("SCRAPER_VALIDATION_WORKERS", "8")
+    )
+    SCRAPER_VALIDATE_URLS: bool = os.environ.get(
+        "SCRAPER_VALIDATE_URLS", "1"
+    ).strip().lower() not in ("0", "false", "no")
     SCRAPER_USER_AGENT: str = os.environ.get(
         "SCRAPER_USER_AGENT",
         (
@@ -475,12 +484,12 @@ class Config:
     }
 
     COUNTRY_NAMES: Dict[str, str] = {
-        "IN": "India 🇮🇳",
-        "US": "United States 🇺🇸",
-        "UK": "United Kingdom 🇬🇧",
-        "CA": "Canada 🇨🇦",
-        "AU": "Australia 🇦🇺",
-        "DE": "Germany 🇩🇪",
-        "JP": "Japan 🇯🇵",
-        "ALL": "Global 🌍",
+        "IN": "India",
+        "US": "United States",
+        "UK": "United Kingdom",
+        "CA": "Canada",
+        "AU": "Australia",
+        "DE": "Germany",
+        "JP": "Japan",
+        "ALL": "Global",
     }

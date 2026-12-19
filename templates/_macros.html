@@ -1,0 +1,50 @@
+{# Reusable UI macros for News Pulse #}
+{% set COUNTRY_FLAGS = {
+    'US': '🇺🇸', 'UK': '🇬🇧', 'IN': '🇮🇳', 'CA': '🇨🇦',
+    'AU': '🇦🇺', 'DE': '🇩🇪', 'JP': '🇯🇵'
+} %}
+
+{% macro country_flag(country) -%}
+    {%- set code = (country or 'US')|upper -%}
+    {{ COUNTRY_FLAGS.get(code, '🌍') }}
+{%- endmacro %}
+
+{% macro article_card(article) %}
+    {% set img_fallback = 'https://picsum.photos/seed/np-' ~ article.id ~ '/800/520' %}
+    {% set category = article.category %}
+    <article class="col-12 col-md-6 col-xl-4 np-reveal">
+        <div class="np-card news-card h-100">
+            <a href="{{ article.article_url }}" target="_blank" rel="noopener noreferrer"
+               class="np-card-media" aria-label="Read {{ article.title }} on {{ article.source }}">
+                <img src="{{ article.image_url or img_fallback }}"
+                     data-fallback="{{ img_fallback }}"
+                     onerror="this.onerror=null;this.src=this.dataset.fallback;"
+                     alt="" loading="lazy" decoding="async" class="np-card-img">
+                <span class="np-source-badge">{{ article.source }}</span>
+                <span class="np-country-badge">
+                    <i class="bi bi-geo-alt"></i> {{ (article.country or 'US')|upper }}
+                </span>
+            </a>
+            <div class="np-card-body">
+                <div class="np-meta">
+                    <span class="np-category" data-category="{{ category }}">{{ category }}</span>
+                    <time datetime="{{ article.published_date.strftime('%Y-%m-%dT%H:%M:%SZ') if article.published_date else '' }}">
+                        {{ article.published_date.strftime('%b %d, %Y') if article.published_date else 'Recent' }}
+                    </time>
+                </div>
+                <h3 class="np-card-title">
+                    <a href="{{ article.article_url }}" target="_blank" rel="noopener noreferrer">{{ article.title }}</a>
+                </h3>
+                <p class="np-card-summary">{{ article.summary or 'No summary available for this story.' }}</p>
+                <div class="np-card-footer">
+                    <a href="{{ url_for('views.article_detail', news_id=article.id) }}" class="np-link-muted">
+                        Summary <i class="bi bi-arrow-right ms-1"></i>
+                    </a>
+                    <a href="{{ article.article_url }}" target="_blank" rel="noopener noreferrer" class="np-btn-ghost">
+                        Read original <i class="bi bi-box-arrow-up-right ms-1"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </article>
+{% endmacro %}

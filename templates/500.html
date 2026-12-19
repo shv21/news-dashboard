@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+
+{% block title %}Something went wrong — News Pulse{% endblock %}
+
+{% block content %}
+<div class="container np-container">
+    <section class="np-error-page">
+        <span class="np-error-code">500</span>
+        <h1 class="np-error-title">The newsroom hit a temporary snag.</h1>
+        <p class="np-error-text">
+            We couldn't load this page right now. Please refresh in a moment — the latest
+            headlines will be waiting.
+        </p>
+        <div class="d-flex flex-wrap justify-content-center gap-2">
+            <a href="{{ url_for('views.index') }}" class="btn np-btn-primary btn-lg">
+                <i class="bi bi-house-door me-1"></i>Back to the newsroom
+            </a>
+            <button type="button" class="btn np-btn-soft btn-lg" onclick="window.location.reload()">
+                <i class="bi bi-arrow-clockwise me-1"></i>Refresh page
+            </button>
+        </div>
+    </section>
+</div>
+{% endblock %}

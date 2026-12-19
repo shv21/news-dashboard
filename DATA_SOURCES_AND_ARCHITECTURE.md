@@ -1,156 +1,173 @@
-# 📄 News Pulse - Data Sources, APIs & System Architecture Documentation
+# News Pulse — Data Sources, APIs & Architecture
 
-This document explains in full technical detail **where data is sourced**, **what APIs are used**, and **how the News Pulse website works**.
-
----
-
-## 1. 🌐 Data Sources & Scraped Websites
-
-The system aggregates news articles from **9 global news publishers** across **7 countries**, using XML/RSS feed parsing with HTML fallbacks.
-
-| # | News Source | Country | Target Feed URL | Extraction Method & Purpose |
-|---|---|---|---|---|
-| 1 | **BBC News** | 🇬🇧 United Kingdom | `http://feeds.bbci.co.uk/news/rss.xml` | Parses RSS XML entries with `feedparser`. Extracts headline, publication timestamp, clean text summary (via `BeautifulSoup4`), and thumbnail images. |
-| 2 | **TechCrunch** | 🇺🇸 United States | `https://techcrunch.com/feed/` | Parses tech news RSS feed. Searches `media_content`, `media_thumbnail`, enclosures, and `<img>` tags in HTML content for high-res images. |
-| 3 | **The Verge** | 🇺🇸 United States | `https://www.theverge.com/rss/index.xml` | Parses Atom/RSS technology feed with BeautifulSoup image extraction. |
-| 4 | **Wired** | 🇺🇸 United States | `https://www.wired.com/feed/rss` | Scrapes technology, science, and digital culture stories. |
-| 5 | **Times of India** | 🇮🇳 India | `https://timesofindia.indiatimes.com/rssfeedstopstories.cms` | Aggregates top Indian and South Asian national & international headlines. |
-| 6 | **CBC News / Global News** | 🇨🇦 Canada | `https://globalnews.ca/feed/` | Scrapes Canadian national and international breaking news stories. |
-| 7 | **ABC News Australia** | 🇦🇺 Australia | `https://www.abc.net.au/news/feed/51120/rss.xml` | Parses top Australian news feed entries. |
-| 8 | **DW News (Deutsche Welle)** | 🇩🇪 Germany | `https://rss.dw.com/xml/rss-en-all` | Parses English-language European and German international news. |
-| 9 | **Japan Today** | 🇯🇵 Japan | `https://japantoday.com/feed` | Parses East Asian and Japanese national news feed. |
-
-### Fallback Image Services & CDNs:
-- **Unsplash CDN**: `https://images.unsplash.com` (curated high-res fallback imagery).
-- **Picsum Photos**: `https://picsum.photos/seed/{md5_hash}/600/400` (generates deterministic, 100% unique seed images based on the MD5 hash of an article URL/title whenever an RSS entry lacks an explicit image tag).
+This document describes where News Pulse gets its data, which endpoints it exposes, and how the system fits together.
 
 ---
 
-## 2. 🔌 APIs & Endpoint Reference
+## 1. Data Sources
 
-The application features a built-in RESTful JSON API layer (`routes/api.py`) as well as external web API connections.
+### Active scrapers
 
-### Internal REST API Endpoints
+Only the following publishers are registered in `ScraperManager` and executed during scrape cycles:
 
-#### 1. `GET /api/news`
-Fetches a paginated list of news articles stored in the database.
-- **Query Parameters**:
-  - `page` *(int)*: Page number (default: `1`)
-  - `limit` *(int)*: Items per page (default: `9`)
-  - `source` *(string)*: Filter by news publisher (e.g. `BBC News`, `TechCrunch`)
-  - `country` *(string)*: Filter by 2-letter country code (`US`, `UK`, `IN`, `CA`, `AU`, `DE`, `JP`)
-  - `search` / `q` *(string)*: Case-insensitive keyword search against title and summary
-  - `sort` *(string)*: Order results by published date (`newest` or `oldest`)
-- **Sample Response**:
-  ```json
-  {
-    "success": true,
-    "page": 1,
-    "limit": 9,
-    "total_items": 45,
-    "total_pages": 5,
-    "has_next": true,
-    "has_prev": false,
-    "news": [
-      {
-        "id": 1,
-        "title": "Example Headline",
-        "source": "BBC News",
-        "published_date": "2026-08-05 14:00:00",
-        "summary": "Cleaned article text excerpt...",
-        "image_url": "https://example.com/image.jpg",
-        "article_url": "https://www.bbc.com/news/articles/example",
-        "country": "UK",
-        "created_at": "2026-08-05 14:05:00"
-      }
-    ]
+| Source | Country | Feed URL | Notes |
+| :--- | :--- | :--- | :--- |
+| **BBC News** | UK | `https://feeds.bbci.co.uk/news/rss.xml` | RSS parsed with `feedparser`; summaries cleaned with BeautifulSoup. |
+| **Times of India** | IN | `https://timesofindia.indiatimes.com/rssfeedstopstories.cms` | RSS parsed with `feedparser`; English-language Indian and world headlines. |
+
+`config.py` also defines RSS URL defaults for TechCrunch, The Verge, Wired, CBC/Global News, ABC Australia, DW, and Japan Today, and legacy scraper modules exist under `scraper/`. Those publishers are **not** currently registered in `ScraperManager`, so they are not scraped.
+
+### Fallback images
+
+- If a feed item has no usable image, the UI falls back to a deterministic Picsum placeholder seeded from the article ID (`https://picsum.photos/seed/...`), and retries with the same fallback if an image fails to load.
+- Images and excerpts belong to their original publishers; every card links to the source article.
+
+### Banking snapshot data
+
+The Markets section uses a **curated static snapshot** defined in `Config.FINANCIALS_BY_COUNTRY` for IN, US, UK, CA, AU, DE, and JP. It is not a live market feed. The API computes summary metrics (average daily move, gainers, average CET1 ratio) on the fly via `FinancialService`.
+
+---
+
+## 2. API Endpoints
+
+All endpoints live under `routes/api.py` with prefix `/api`. Timestamps are naive UTC strings (`YYYY-MM-DD HH:MM:SS`).
+
+### `GET /api/news`
+
+Paginated articles.
+
+| Parameter | Type | Description |
+| :--- | :--- | :--- |
+| `page` | int | Page number, clamped to minimum 1 (default 1) |
+| `limit` | int | Page size, clamped to 1–60 (default `ITEMS_PER_PAGE`, normally 9) |
+| `source` | string | Substring match on publisher name (case-insensitive) |
+| `country` | string | Exact 2-letter country code (`US`, `UK`, `IN`, `CA`, `AU`, `DE`, `JP`) |
+| `category` | string | `Sports`, `Culture & Arts`, `Technology`, `Business`, `Politics`, `General`, or `all`. Unknown values match zero rows. |
+| `search` / `q` | string | Case-insensitive substring match against title or summary |
+| `sort` | string | `newest` (default) or `oldest` |
+
+Category filtering mirrors `utils.classify_category`: URL path and headline signals are checked first in rule order, then summary keywords. Rules are evaluated case-insensitively in SQLite via `lower(column) REGEXP pattern`.
+
+Example response:
+
+```json
+{
+  "success": true,
+  "page": 1,
+  "limit": 9,
+  "total_items": 45,
+  "total_pages": 5,
+  "has_next": true,
+  "has_prev": false,
+  "news": [
+    {
+      "id": 1,
+      "title": "Example Headline",
+      "source": "BBC News",
+      "published_date": "2026-08-05 14:00:00",
+      "summary": "Cleaned article text excerpt...",
+      "image_url": "https://example.com/image.jpg",
+      "article_url": "https://www.bbc.com/news/articles/example",
+      "country": "UK",
+      "category": "Business",
+      "created_at": "2026-08-05 14:05:00"
+    }
+  ]
+}
+```
+
+### `GET /api/news/<id>`
+
+Returns one article (`{"success": true, "news": {...}}`) or `404` with `{"success": false, "error": "..."}`.
+
+### `GET /api/source/<source_name>`
+
+Paginated articles for a publisher (substring match). Accepts `page` and `limit` with the same clamping as `/api/news`.
+
+### `GET /api/sources`
+
+Lists publishers present in the database with counts, ordered by count descending:
+
+```json
+{"success": true, "sources": [{"name": "BBC News", "count": 30}, {"name": "Times of India", "count": 28}]}
+```
+
+### `GET /api/stats`
+
+Returns dashboard totals:
+
+```json
+{
+  "success": true,
+  "stats": {
+    "total_articles": 58,
+    "total_sources": 2,
+    "total_countries": 2,
+    "latest_published": "2026-08-05 14:00:00"
   }
-  ```
+}
+```
 
-#### 2. `GET /api/news/<id>`
-Retrieves full details for a single news article by its database primary key.
+### `GET /api/financials`
 
-#### 3. `GET /api/source/<source_name>`
-Retrieves all news items associated with a specific publisher.
+Query parameter `country` accepts `IN`, `US`, `UK`, `CA`, `AU`, `DE`, `JP`, or `ALL` (default). Returns bank snapshot rows, summary metrics, and `updated_at` (the time the snapshot was served, UTC). Data comes from `config.py`, not a live market feed.
 
-#### 4. `GET /api/sources`
-Returns a list of all active news publishers currently stored in the database along with total article counts.
+### `POST /api/scrape`
 
-#### 5. `POST /api/scrape`
-On-demand manual trigger that executes all 9 scrapers concurrently, filters out broken 404 links, skips existing duplicate URLs, and returns scraping run statistics (`new_added`, `duplicates_skipped`, `errors`).
+Triggers a scrape cycle immediately using `ScraperManager.run_all_scrapers()`.
 
-#### 6. `GET /api/financials`
-Returns real-time financial market data for major banking institutions categorized by country (`IN`, `US`, `UK`, `CA`, `AU`, `DE`, `JP`). Returns metrics including Stock Symbol, Price ($/₹/£/€/¥), Daily Change %, Market Cap, Total Assets, Net Income, CET1 Capital Ratio, and Market Status.
+- Success `200`: returns aggregated stats (`total_extracted`, `new_added`, `duplicates_skipped`, `invalid_skipped`, `errors`, per-source `sources`).
+- Already running `409`: `{"success": false, "error": "A scrape cycle is already running..."}`. A process-wide lock prevents overlapping cycles.
+- Duplicate URLs (existing in DB or repeated within a batch) are skipped.
+- When URL validation is enabled (`SCRAPER_VALIDATE_URLS=1`), candidate URLs are checked concurrently with HTTP HEAD; 404/410 responses are skipped as invalid. Network timeouts do not discard live items.
+
+### Error responses
+
+- Unmatched `/api/*` route: JSON `404` (`{"success": false, "error": ...}`).
+- Unsupported method on `/api/*`: JSON `405`.
+- Unexpected API errors: JSON `500`.
+- Non-API routes render `templates/404.html` or `templates/500.html`.
 
 ---
 
-## 3. ⚙️ How This Website Works (Architecture & Workflow)
+## 3. Architecture & Request Flow
 
 ```
-┌────────────────────────────────────────────────────────────────────────┐
-│                          EXTERNAL DATA SOURCES                         │
-│   BBC News  •  TechCrunch  •  The Verge  •  Wired  •  Times of India   │
-│   CBC Canada  •  ABC Australia  •  DW Germany  •  Japan Today          │
-└───────────────────────────────────┬────────────────────────────────────┘
-                                    │ (HTTP GET RSS/Atom XML)
-                                    ▼
-┌────────────────────────────────────────────────────────────────────────┐
-│                        PYTHON SCRAPER ENGINE                           │
-│  • ScraperManager orchestrates 9 registered Scraper Modules            │
-│  • feedparser extracts raw XML metadata & timestamps                   │
-│  • BeautifulSoup cleans HTML tags from summary & extracts <img> tags    │
-│  • MD5 Hash fallback handles missing thumbnail images                   │
-│  • requests.head() validates links (prevents HTTP 404 entries)         │
-└───────────────────────────────────┬────────────────────────────────────┘
-                                    │ (Deduplicated write via SQLAlchemy)
-                                    ▼
-┌────────────────────────────────────────────────────────────────────────┐
-│                     DATABASE LAYER (SQLite DB)                         │
-│  • File: data/news.db                                                  │
-│  • Model: News (id, title, source, published_date, summary,            │
-│                 image_url, article_url [UNIQUE], country, created_at)  │
-└───────────────────────────────────┬────────────────────────────────────┘
-                                    │
-                                    ▼
-┌────────────────────────────────────────────────────────────────────────┐
-│                   FLASK REST API & BACKEND ROUTING                     │
-│  • app.py: App factory, Flask-SQLAlchemy initialization, CORS headers  │
-│  • routes/api.py: /api/news, /api/sources, /api/scrape, /api/financials│
-│  • routes/views.py: Jinja2 page templates (Index, Article Detail, 404) │
-└───────────────────────────────────┬────────────────────────────────────┘
-                                    │ (JSON & Rendered HTML)
-                                    ▼
-┌────────────────────────────────────────────────────────────────────────┐
-│                      FRONTEND USER INTERFACE                           │
-│  • Bootstrap 5 + Glassmorphism Custom CSS (static/css/style.css)       │
-│  • Vanilla JS Controller (static/js/app.js):                           │
-│    - Asynchronous fetch API requests                                   │
-│    - Debounced live search bar (350ms delay)                          │
-│    - Multi-country & source dropdown filtering                         │
-│    - Dynamic banking financials widget                                 │
-│    - Interactive pagination & toast notifications                       │
-└────────────────────────────────────────────────────────────────────────┘
+External RSS feeds (BBC News, Times of India)
+        │  feedparser + requests
+        ▼
+ScraperManager ── runs registered scrapers
+        │  • in-batch + DB dedup (unique article_url)
+        │  • concurrent URL validation (ThreadPoolExecutor)
+        │  • process-wide scrape lock (409 on overlap)
+        │  • optional Google Sheets sync (non-blocking)
+        ▼
+SQLite (Flask-SQLAlchemy)  data/news.db
+  News(id, title, source, published_date, summary,
+       image_url, article_url UNIQUE, country, created_at)
+  category is computed by utils.classify_category (not stored)
+        ▼
+Flask app factory (app.py) ── api_bp + views_bp
+  • API: /api/news, /api/news/<id>, /api/source/<name>,
+         /api/sources, /api/stats, /api/financials, /api/scrape
+  • Views: /, /article/<id>, /favicon.ico, error pages
+        ▼
+Frontend (templates/ + static/)
+  • base.html shared layout; index.html server-renders first page
+    and embeds initial hydration JSON
+  • app.js fetches JSON with AbortController/race guards, renders cards,
+    skeleton loaders, filters, pagination, markets panel, theme, toasts
 ```
 
-### Complete Execution Flow:
+### Startup & background scraping
 
-1. **Server Launch & Initial Auto-Seed**:
-   When `python app.py` is executed:
-   - Flask initializes configuration (`config.py`) and binds the SQLite database engine.
-   - On startup, if the database contains 10 or fewer records, `ScraperManager` automatically triggers an initial scraping cycle across all 9 publishers to populate the dashboard with live articles.
+- `create_app()` in `app.py` configures routes and initializes the schema only. It makes **no network requests** and starts **no threads** — safe for tests, WSGI servers, and Vercel (`api/index.py` exports `app = create_app()`).
+- Running `python app.py` starts an optional daemon thread (after a short 2-second delay) that runs a scrape cycle and then sleeps `SCRAPER_INTERVAL_SECONDS` (minimum 60 s, default 3600 s) between cycles.
+- Disable that thread with `DISABLE_BACKGROUND_SCRAPER=1` for offline development or when triggering ingestion manually.
+- `FLASK_DEBUG=1` enables debug mode; the scraper thread is then started only in the reloader child process.
 
-2. **Scraping & Deduplication Mechanism**:
-   - Each scraper class fetches XML content over HTTP using custom `User-Agent` headers to avoid requests blocking.
-   - `feedparser` extracts fields like `title`, `link`, `summary`, and publication dates.
-   - `ScraperManager` verifies whether `article_url` already exists in SQLite to prevent duplicate records.
-   - It performs a fast `HEAD` request to verify the link does not return a 404 status.
-   - New valid records are committed into the `news` table.
+### Viewer behavior
 
-3. **REST API & Client Interaction**:
-   - The frontend sends asynchronous `fetch()` requests to `/api/news` with parameters for page, limit, source, country, search query, and sorting.
-   - The Flask backend processes these parameters using SQLAlchemy query filters and pagination, returning serialized JSON arrays.
-
-4. **Dynamic Frontend UI Rendering**:
-   - `app.js` renders responsive Bootstrap news cards with publisher badges, publication dates, excerpts, and country flags.
-   - User input in the search field triggers a debounced live filtering update.
-   - Changing the country filter dynamically updates both the news stream and the bank financials market dashboard widget (`/api/financials`).
+- The homepage is server-rendered with the latest articles, so content is visible before JavaScript runs. `app.js` hydrates from the embedded `initialData` JSON and then handles filter/search/pagination updates through `/api/news`.
+- Search input is debounced (350 ms). Filter changes reset to page 1. URL query parameters (`page`, `source`, `country`, `category`, `search`, `sort`) are kept in sync for shareable state.
+- Region selection also refreshes `/api/financials?country=...` for the Markets section.

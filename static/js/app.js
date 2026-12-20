@@ -119,55 +119,6 @@
     }
 
     // ---------------------------------------------------------------------
-    // Sidebar toggle (mobile)
-    // ---------------------------------------------------------------------
-    function initSidebar() {
-        const sidebar = byId('npSidebar');
-        const overlay = byId('npSidebarOverlay');
-        const html = document.documentElement;
-
-        // Check if sidebar exists (new design) - add toggle button to navbar
-        if (!sidebar) return;
-
-        // Create mobile toggle button
-        const navActions = byId('npNavActions');
-        if (navActions) {
-            const sidebarToggle = document.createElement('button');
-            sidebarToggle.className = 'btn np-icon-btn me-2';
-            sidebarToggle.type = 'button';
-            sidebarToggle aria-label = 'Toggle navigation';
-            sidebarToggle.innerHTML = '<i class="bi bi-list"></i>';
-            sidebarToggle.addEventListener('click', function () {
-                sidebar.classList.toggle('open');
-                overlay.classList.toggle('active');
-                html.style.overflow = sidebar.classList.contains('open') ? 'hidden' : '';
-            });
-
-            // Insert after the theme toggle / scrape btn area
-            if (navActions.querySelector('.np-icon-btn')) {
-                navActions.appendChild(sidebarToggle);
-            }
-        }
-
-        // Handle overlay click to close
-        if (overlay) {
-            overlay.addEventListener('click', function () {
-                sidebar.classList.remove('open');
-                overlay.classList.remove('active');
-                html.style.overflow = '';
-            });
-        }
-
-        // Check for saved sidebar state or prefer-reduced-motion
-        const savedState = localStorage.getItem('npSidebarState');
-        if (savedState) {
-            sidebar.classList.toggle('open', savedState === 'open');
-            overlay.classList.toggle('active', savedState === 'open');
-            html.style.overflow = sidebar.classList.contains('open') ? 'hidden' : '';
-        }
-    }
-
-    // ---------------------------------------------------------------------
     // Toast notifications
     // ---------------------------------------------------------------------
     function createToast() {
@@ -826,9 +777,6 @@
         }
 
         loadFinancials();
-
-        // Initialize sidebar toggle for mobile
-        initSidebar();
 
         return {
             refreshAfterScrape: async function () {

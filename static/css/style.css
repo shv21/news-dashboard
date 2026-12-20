@@ -1,64 +1,78 @@
 /* ==========================================================================
-   News Pulse — Clean News Dashboard (No Sidebar)
-   Streamlined layout focused on reading news comfortably.
+   News Pulse — editorial newsroom UI
+   A single-column, sidebar-free reading layout.
    ========================================================================== */
 
 :root {
     --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     --font-display: 'Newsreader', Georgia, "Times New Roman", serif;
 
-    --np-bg: #fafafa;
-    --np-bg-soft: #f5f5f5;
+    /* Warm paper palette */
+    --np-bg: #f4f1ea;
+    --np-bg-soft: #ece7dd;
     --np-surface: #ffffff;
-    --np-surface-2: #f9f9f9;
-    --np-ink: #18181b;
-    --np-ink-soft: #4e4e51;
-    --np-muted: #86868b;
-    --np-border: #d1d1d6;
-    --np-border-strong: #a0a0a6;
+    --np-surface-2: #faf8f3;
+    --np-ink: #1b1a18;
+    --np-ink-soft: #403c36;
+    --np-muted: #6f6a61;
+    --np-border: #e3ddd2;
+    --np-border-strong: #c9c1b2;
 
-    --np-primary: #522d8c;
-    --np-primary-hover: #3d246e;
-    --np-primary-soft: rgba(82, 45, 140, 0.12);
+    --np-primary: #4f2d7f;
+    --np-primary-hover: #3b1f63;
+    --np-primary-soft: #efe8f7;
 
-    --np-accent: #d0021b;
-    --np-accent-soft: rgba(208, 2, 27, 0.10);
+    --np-accent: #b4451f;
+    --np-accent-soft: #f8e7df;
 
-    --np-success: #31a55e;
-    --np-success-soft: rgba(49, 165, 94, 0.12);
+    --np-success: #2f7d4f;
+    --np-success-soft: #e4f2e9;
 
-    --np-danger: #ea4335;
+    --np-danger: #b3261e;
+    --np-danger-soft: #f9e3e1;
 
     --np-radius: 16px;
     --np-radius-sm: 12px;
     --np-radius-card: 18px;
 
-    --np-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 2px 8px -2px rgba(0, 0, 0, 0.06);
-    --np-card-shadow-md: 0 2px 12px -2px rgba(0, 0, 0, 0.07), 0 6px 20px -4px rgba(0, 0, 0, 0.08);
+    --np-card-shadow: 0 1px 2px rgba(27, 26, 24, 0.04), 0 6px 18px -10px rgba(27, 26, 24, 0.18);
+    --np-card-shadow-md: 0 2px 6px rgba(27, 26, 24, 0.05), 0 16px 32px -18px rgba(27, 26, 24, 0.24);
+
+    --np-header-bg: rgba(255, 255, 255, 0.88);
+    --np-badge-bg: rgba(255, 255, 255, 0.94);
+    --np-badge-ink: #1b1a18;
 }
 
 [data-bs-theme="dark"] {
-    --np-bg: #1c1c1e;
-    --np-bg-soft: #2c2c2e;
-    --np-surface: #2c2c2e;
-    --np-surface-2: #1c1c1e;
-    --np-ink: #f8f8f9;
-    --np-ink-soft: #86868b;
-    --np-muted: #8e8e93;
-    --np-border: #3a3a3c;
-    --np-border-strong: #2c2c2e;
+    --np-bg: #131316;
+    --np-bg-soft: #1d1d22;
+    --np-surface: #1b1b20;
+    --np-surface-2: #222228;
+    --np-ink: #f2f0ec;
+    --np-ink-soft: #cdc8bf;
+    --np-muted: #948f86;
+    --np-border: #2f2f37;
+    --np-border-strong: #46464f;
 
-    --np-primary: #a777f5;
-    --np-primary-hover: #8951e4;
-    --np-primary-soft: rgba(167, 119, 245, 0.14);
+    --np-primary: #b79bea;
+    --np-primary-hover: #cbb5f2;
+    --np-primary-soft: rgba(183, 155, 234, 0.14);
 
-    --np-accent: #f87171;
-    --np-accent-soft: rgba(248, 113, 113, 0.14);
+    --np-accent: #e88a63;
+    --np-accent-soft: rgba(232, 138, 99, 0.14);
 
-    --np-success: #3fb950;
-    --np-success-soft: rgba(63, 185, 80, 0.14);
+    --np-success: #5fbf86;
+    --np-success-soft: rgba(95, 191, 134, 0.14);
 
-    --np-danger: #f87171;
+    --np-danger: #ef7b72;
+    --np-danger-soft: rgba(239, 123, 114, 0.14);
+
+    --np-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 22px -12px rgba(0, 0, 0, 0.6);
+    --np-card-shadow-md: 0 2px 8px rgba(0, 0, 0, 0.35), 0 18px 36px -20px rgba(0, 0, 0, 0.7);
+
+    --np-header-bg: rgba(19, 19, 22, 0.88);
+    --np-badge-bg: rgba(24, 24, 28, 0.9);
+    --np-badge-ink: #f2f0ec;
 }
 
 html {
@@ -68,7 +82,7 @@ html {
 body.np-body {
     font-family: var(--font-ui);
     background: var(--np-bg);
-    color: var(np-ink);
+    color: var(--np-ink);
     min-height: 100vh;
     display: flex;
     flex-direction: column;
@@ -76,196 +90,333 @@ body.np-body {
     text-rendering: optimizeLegibility;
 }
 
+.np-container {
+    max-width: 1180px;
+}
+
 /* ==========================================================================
-   Top Bar / Header
+   Header
    ========================================================================== */
-.np-top-bar {
-    position: fixed;
+.np-header {
+    position: sticky;
     top: 0;
-    left: 0;
-    right: 0;
-    height: 64px;
-    background: var(--np-surface);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    z-index: 90;
+    z-index: 100;
+    background: var(--np-header-bg);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
     border-bottom: 1px solid var(--np-border);
+}
+
+.np-header-inner {
+    min-height: 68px;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0 1.5rem;
+    gap: 1rem;
 }
 
 .np-brand {
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.65rem;
+    text-decoration: none;
+    color: inherit;
+}
+
+.np-brand:hover {
+    color: inherit;
 }
 
 .np-brand .brand-mark {
-    width: 36px;
-    height: 36px;
-    border-radius: 50%;
+    width: 38px;
+    height: 38px;
+    flex: 0 0 auto;
+    border-radius: 12px;
     background: var(--np-primary-soft);
     color: var(--np-primary);
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 1rem;
+    font-size: 1.05rem;
 }
 
-.np-brand .brand-text .brand-name {
+.np-brand .brand-text {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.05;
+}
+
+.np-brand .brand-name {
     font-family: var(--font-display);
-    font-size: 1.15rem;
+    font-size: 1.22rem;
     font-weight: 700;
-    color: var(np-ink);
     letter-spacing: -0.02em;
+    color: var(--np-ink);
 }
 
-.np-brand .brand-text .edition {
-    font-size: 0.6rem;
+.np-brand .brand-name span {
+    color: var(--np-primary);
+}
+
+.np-brand .brand-tag {
+    margin-top: 0.18rem;
+    font-size: 0.58rem;
     font-weight: 600;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.12em;
     text-transform: uppercase;
     color: var(--np-muted);
 }
 
-.np-search {
-    flex: 1;
-    max-width: 480px;
-    margin: 0 1rem;
+.np-header-nav {
+    display: flex;
+    align-items: center;
+    gap: 1.6rem;
 }
 
-.np-search-input {
-    width: 100%;
-    padding: 0.5rem 0.75rem;
-    border: 1px solid var(--np-border);
-    border-radius: var(--np-radius-sm);
-    font-size: 0.875rem;
-    color: var(np-ink);
-    background: var(--np-surface);
-    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+.np-header-nav a {
+    font-size: 0.83rem;
+    font-weight: 500;
+    color: var(--np-ink-soft);
+    text-decoration: none;
+    padding: 0.3rem 0;
+    border-bottom: 2px solid transparent;
+    transition: color 0.15s ease, border-color 0.15s ease;
 }
 
-.np-search-input:focus {
-    outline: none;
-    border-color: var(--np-primary);
-    box-shadow: 0 0 0 3px var(--np-primary-soft);
+.np-header-nav a:hover,
+.np-header-nav a:focus-visible {
+    color: var(--np-primary);
+    border-bottom-color: var(--np-primary);
 }
 
-/* ==========================================================================
-   Hero / Welcome Section
-   ========================================================================== */
-.np-hero {
-    margin-top: 64px;
-    margin-left: 0;
-    margin-right: 0;
-    padding: 2rem 1.5rem;
-    background: var(--np-surface);
-    border-radius: var(--np-radius-card);
-    box-shadow: var(--np-card-shadow);
-    border: 1px solid var(--np-border);
-    position: relative;
+.np-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
 }
 
-.np-hero .eyebrow {
+.np-header-status {
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
-    font-size: 0.65rem;
-    font-weight: 600;
+    font-size: 0.68rem;
+    font-weight: 700;
     letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--np-muted);
+}
+
+.np-icon-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: 1px solid var(--np-border);
+    background: var(--np-surface);
+    color: var(--np-ink);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.np-icon-btn:hover {
+    border-color: var(--np-primary);
+    background: var(--np-primary-soft);
+    color: var(--np-primary);
+}
+
+.np-main {
+    flex: 1 0 auto;
+    padding: 2rem 0 3rem;
+}
+
+/* ==========================================================================
+   Hero
+   ========================================================================== */
+.np-hero {
+    position: relative;
+    overflow: hidden;
+    background: var(--np-surface);
+    border: 1px solid var(--np-border);
+    border-radius: 22px;
+    padding: clamp(1.5rem, 3.5vw, 2.75rem);
+    box-shadow: var(--np-card-shadow);
+}
+
+.np-hero-glow {
+    position: absolute;
+    width: 360px;
+    height: 360px;
+    border-radius: 50%;
+    pointer-events: none;
+    opacity: 0.55;
+}
+
+.np-hero-glow--one {
+    top: -170px;
+    right: -130px;
+    background: radial-gradient(circle, rgba(79, 45, 127, 0.12), transparent 70%);
+}
+
+.np-hero-glow--two {
+    bottom: -220px;
+    left: -150px;
+    background: radial-gradient(circle, rgba(180, 69, 31, 0.10), transparent 70%);
+}
+
+[data-bs-theme="dark"] .np-hero-glow--one {
+    background: radial-gradient(circle, rgba(183, 155, 234, 0.16), transparent 70%);
+}
+
+[data-bs-theme="dark"] .np-hero-glow--two {
+    background: radial-gradient(circle, rgba(232, 138, 99, 0.12), transparent 70%);
+}
+
+.np-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
     text-transform: uppercase;
     color: var(--np-primary);
     background: var(--np-primary-soft);
-    padding: 0.35rem 0.6rem;
-    border-radius: 20px;
-    margin-bottom: 1rem;
+    padding: 0.4rem 0.7rem;
+    border-radius: 999px;
 }
 
-.np-hero h1 {
-    font-family: var(--font-display);
-    font-size: 1.75rem;
-    font-weight: 600;
-    line-height: 1.3;
-    letter-spacing: -0.02em;
-    color: var(np-ink);
-    margin: 0 0 0.75rem;
-}
-
-.np-hero p {
+.np-eyebrow--light {
+    background: transparent;
+    padding: 0;
     color: var(--np-muted);
-    font-size: 0.95rem;
+}
+
+.np-hero-title {
+    font-family: var(--font-display);
+    font-size: clamp(2rem, 4vw, 2.9rem);
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: -0.025em;
+    color: var(--np-ink);
+    margin: 1rem 0 0.85rem;
+}
+
+.np-hero-title em {
+    font-style: italic;
+    color: var(--np-primary);
+}
+
+.np-hero-subtitle {
+    max-width: 52ch;
+    color: var(--np-ink-soft);
+    font-size: 1rem;
     line-height: 1.6;
     margin: 0 0 1.5rem;
 }
 
-/* ==========================================================================
-   Stat Cards
-   ========================================================================== */
-.np-stat-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-    gap: 1rem;
-    margin-top: 1rem;
-}
-
-.np-stat {
-    background: var(--np-surface);
-    border: 1px solid var(--np-border);
-    border-radius: var(--np-radius-sm);
-    padding: 1rem 1.25rem;
+/* Search */
+.np-search {
+    position: relative;
     display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-    transition: all 0.2s ease;
+    align-items: center;
+    gap: 0.5rem;
+    max-width: 520px;
+    padding: 0.35rem 0.4rem 0.35rem 1rem;
+    background: var(--np-surface-2);
+    border: 1px solid var(--np-border);
+    border-radius: 999px;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.np-stat:hover {
+.np-search:focus-within {
     border-color: var(--np-primary);
-    transform: translateY(-1px);
-    box-shadow: var(--np-card-shadow-md);
+    box-shadow: 0 0 0 4px var(--np-primary-soft);
 }
 
-.np-stat .np-stat-value {
-    font-family: var(--font-display);
-    font-size: 1.5rem;
-    font-weight: 600;
-    color: var(--np-primary);
-    line-height: 1.2;
+.np-search-icon {
+    flex: 0 0 auto;
+    color: var(--np-muted);
+    font-size: 0.95rem;
 }
 
-.np-stat .np-stat-label {
-    font-size: 0.65rem;
-    font-weight: 600;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
+.np-search-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0.45rem 0.25rem;
+    border: 0;
+    background: transparent;
+    color: var(--np-ink);
+    font-size: 0.92rem;
+    outline: none;
+}
+
+.np-search-input::placeholder {
     color: var(--np-muted);
 }
 
-/* ==========================================================================
-   Category Chips
-   ========================================================================== */
+.np-search-input::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+.np-search-clear {
+    flex: 0 0 auto;
+    width: 30px;
+    height: 30px;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--np-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.8rem;
+}
+
+.np-search-clear:hover {
+    background: var(--np-bg-soft);
+    color: var(--np-ink);
+}
+
+.np-search-submit {
+    flex: 0 0 auto;
+    width: 38px;
+    height: 38px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--np-primary);
+    color: #fff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.95rem;
+    transition: background 0.15s ease;
+}
+
+.np-search-submit:hover {
+    background: var(--np-primary-hover);
+}
+
+/* Chips */
 .np-chips {
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
-    margin-top: 1rem;
-    padding-top: 0.5rem;
-    border-top: 1px solid var(--np-border);
+    margin-top: 1.25rem;
 }
 
 .np-chip {
-    font-size: 0.75rem;
-    font-weight: 500;
-    padding: 0.5rem 0.85rem;
-    border-radius: var(--np-radius-full);
+    padding: 0.45rem 0.85rem;
+    border-radius: 999px;
     border: 1px solid var(--np-border);
-    color: var(np-muted);
-    background: var(--np-surface);
-    cursor: pointer;
-    transition: all 0.15s ease;
+    background: transparent;
+    color: var(--np-ink-soft);
+    font-size: 0.78rem;
+    font-weight: 500;
     white-space: nowrap;
+    transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
 }
 
 .np-chip:hover {
@@ -275,29 +426,132 @@ body.np-body {
 
 .np-chip.is-active {
     border-color: var(--np-primary);
-    color: #fff;
     background: var(--np-primary);
+    color: #fff;
+}
+
+/* Stats */
+.np-stat-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+}
+
+.np-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    padding: 1rem 1.1rem;
+    background: var(--np-surface-2);
+    border: 1px solid var(--np-border);
+    border-radius: 16px;
+}
+
+.np-stat-value {
+    font-family: var(--font-display);
+    font-size: 1.7rem;
+    font-weight: 600;
+    line-height: 1.1;
+    color: var(--np-ink);
+}
+
+.np-stat-label {
+    font-size: 0.6rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--np-muted);
 }
 
 /* ==========================================================================
-   News Cards
+   Sections
+   ========================================================================== */
+.np-section {
+    margin-top: 3rem;
+    scroll-margin-top: 90px;
+}
+
+.np-section-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-bottom: 1.4rem;
+}
+
+.np-section-title {
+    font-family: var(--font-display);
+    font-size: clamp(1.5rem, 2.5vw, 1.9rem);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--np-ink);
+    margin: 0.35rem 0 0;
+}
+
+.np-section-subtitle {
+    color: var(--np-muted);
+    font-size: 0.88rem;
+    margin: 0.35rem 0 0;
+}
+
+.np-results-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.np-count-pill {
+    padding: 0.3rem 0.65rem;
+    border-radius: 999px;
+    border: 1px solid var(--np-border);
+    background: var(--np-surface);
+    color: var(--np-ink-soft);
+    font-size: 0.72rem;
+    font-weight: 600;
+}
+
+.np-loading {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.75rem;
+    color: var(--np-muted);
+}
+
+.np-updated {
+    font-size: 0.72rem;
+    color: var(--np-muted);
+}
+
+/* ==========================================================================
+   News cards
    ========================================================================== */
 .np-card {
     background: var(--np-surface);
     border: 1px solid var(--np-border);
     border-radius: var(--np-radius-card);
+    box-shadow: var(--np-card-shadow);
     overflow: hidden;
-    transition: all 0.2s ease;
+    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.news-card {
+    display: flex;
+    flex-direction: column;
 }
 
 .news-card:hover {
+    transform: translateY(-3px);
     border-color: var(--np-border-strong);
-    transform: translateY(-2px);
     box-shadow: var(--np-card-shadow-md);
 }
 
 .np-card-media {
+    position: relative;
+    display: block;
     aspect-ratio: 16 / 10;
+    overflow: hidden;
     background: var(--np-bg-soft);
 }
 
@@ -306,7 +560,7 @@ body.np-body {
     height: 100%;
     object-fit: cover;
     display: block;
-    transition: transform 0.3s ease;
+    transition: transform 0.35s ease;
 }
 
 .news-card:hover .np-card-img {
@@ -319,9 +573,11 @@ body.np-body {
     left: 0.75rem;
     display: inline-flex;
     align-items: center;
-    gap: 0.2rem;
-    padding: 0.2rem 0.5rem;
-    border-radius: 10px;
+    gap: 0.25rem;
+    padding: 0.22rem 0.55rem;
+    border-radius: 999px;
+    background: var(--np-badge-bg);
+    color: var(--np-badge-ink);
     font-size: 0.62rem;
     font-weight: 600;
     letter-spacing: 0.02em;
@@ -329,15 +585,11 @@ body.np-body {
     -webkit-backdrop-filter: blur(6px);
 }
 
-.np-source-badge .bi {
-    font-size: 0.7rem;
-}
-
 .np-card-body {
-    padding: 1rem 1.25rem 1.2rem;
     display: flex;
     flex-direction: column;
     flex: 1;
+    padding: 1rem 1.2rem 1.15rem;
 }
 
 .np-meta {
@@ -345,7 +597,7 @@ body.np-body {
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
-    margin-bottom: 0.5rem;
+    margin-bottom: 0.55rem;
     font-size: 0.7rem;
     font-weight: 500;
     color: var(--np-muted);
@@ -355,34 +607,71 @@ body.np-body {
 .np-category {
     display: inline-flex;
     align-items: center;
-    padding: 0.15rem 0.4rem;
-    border-radius: 10px;
+    padding: 0.16rem 0.45rem;
+    border-radius: 999px;
     font-size: 0.58rem;
     font-weight: 700;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.05em;
     text-transform: uppercase;
     white-space: nowrap;
+    background: var(--np-bg-soft);
+    color: var(--np-ink-soft);
 }
 
-.np-category.Business { background: rgba(49, 165, 94, 0.12); color: #31a55e; }
-.np-category.Technology { background: rgba(82, 45, 140, 0.12); color: var(--np-primary); }
-.np-category.Sports { background: rgba(248, 199, 106, 0.14); color: #f59e0b; }
-.np-category.Culture { background: rgba(236, 72, 153, 0.14); color: #d946ef; }
-.np-category.General { background: rgba(134, 134, 139, 0.14); color: var(--np-muted); }
+.np-category[data-category="Business"] {
+    background: var(--np-success-soft);
+    color: var(--np-success);
+}
+
+.np-category[data-category="Technology"] {
+    background: var(--np-primary-soft);
+    color: var(--np-primary);
+}
+
+.np-category[data-category="Sports"] {
+    background: #fbf0d9;
+    color: #96651a;
+}
+
+.np-category[data-category="Politics"] {
+    background: var(--np-danger-soft);
+    color: var(--np-danger);
+}
+
+.np-category[data-category="Culture & Arts"],
+.np-category[data-category="Culture"] {
+    background: #fbe7f1;
+    color: #a53a76;
+}
+
+[data-bs-theme="dark"] .np-category[data-category="Sports"] {
+    background: rgba(214, 158, 46, 0.16);
+    color: #d9a43c;
+}
+
+[data-bs-theme="dark"] .np-category[data-category="Culture & Arts"],
+[data-bs-theme="dark"] .np-category[data-category="Culture"] {
+    background: rgba(211, 96, 156, 0.16);
+    color: #e28ab8;
+}
+
+.np-category--solid {
+    background: var(--np-primary);
+    color: #fff;
+}
 
 .np-card-title {
     font-family: var(--font-display);
-    font-size: 1rem;
-    font-weight: 500;
-    line-height: 1.3;
+    font-size: 1.06rem;
+    font-weight: 600;
+    line-height: 1.32;
     letter-spacing: -0.01em;
-    margin: 0 0 0.4rem;
+    margin: 0 0 0.45rem;
 }
 
 .np-card-title a {
-    color: var(np-ink);
+    color: var(--np-ink);
     text-decoration: none;
-    transition: color 0.15s ease;
 }
 
 .np-card-title a:hover {
@@ -390,33 +679,38 @@ body.np-body {
 }
 
 .np-card-summary {
-    color: var(--np-muted);
-    font-size: 0.78rem;
-    line-height: 1.5;
-    margin: 0 0 0.75rem;
     display: -webkit-box;
     -webkit-line-clamp: 3;
     -webkit-box-orient: vertical;
     overflow: hidden;
+    margin: 0 0 0.9rem;
+    color: var(--np-muted);
+    font-size: 0.8rem;
+    line-height: 1.55;
 }
 
 .np-card-footer {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding-top: 0.6rem;
-    border-top: 1px solid var(--np-border);
+    gap: 0.5rem;
     margin-top: auto;
+    padding-top: 0.7rem;
+    border-top: 1px solid var(--np-border);
 }
 
 .np-link-muted {
-    color: var(--np-muted);
-    font-size: 0.7rem;
-    font-weight: 500;
-    text-decoration: none;
     display: inline-flex;
     align-items: center;
     gap: 0.2rem;
+    color: var(--np-muted);
+    font-size: 0.72rem;
+    font-weight: 500;
+    text-decoration: none;
+}
+
+.np-link-muted:hover {
+    color: var(--np-primary);
 }
 
 .np-link-muted .bi {
@@ -426,16 +720,16 @@ body.np-body {
 .np-btn-ghost {
     display: inline-flex;
     align-items: center;
-    gap: 0.2rem;
-    font-size: 0.7rem;
-    font-weight: 500;
-    color: var(--np-primary);
-    text-decoration: none;
-    padding: 0.25rem 0.5rem;
-    border-radius: 20px;
+    gap: 0.25rem;
+    padding: 0.3rem 0.6rem;
+    border-radius: 999px;
     background: var(--np-primary-soft);
-    transition: all 0.15s ease;
+    color: var(--np-primary);
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-decoration: none;
     white-space: nowrap;
+    transition: background 0.15s ease, color 0.15s ease;
 }
 
 .np-btn-ghost:hover {
@@ -443,81 +737,167 @@ body.np-body {
     color: #fff;
 }
 
+/* Reveal animation (never hides content if JS is unavailable) */
+.np-reveal {
+    animation: np-rise 0.4s ease both;
+    animation-delay: var(--delay, 0ms);
+}
+
+@keyframes np-rise {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
 /* ==========================================================================
-   Markets Section
+   Buttons
+   ========================================================================== */
+.btn.np-btn-primary {
+    padding: 0.55rem 1.15rem;
+    border-radius: 999px;
+    border: 1px solid var(--np-primary);
+    background: var(--np-primary);
+    color: #fff;
+    font-weight: 600;
+}
+
+.btn.np-btn-primary:hover,
+.btn.np-btn-primary:focus {
+    border-color: var(--np-primary-hover);
+    background: var(--np-primary-hover);
+    color: #fff;
+}
+
+.btn.np-btn-soft {
+    padding: 0.5rem 1rem;
+    border-radius: 999px;
+    border: 1px solid var(--np-border);
+    background: var(--np-surface);
+    color: var(--np-ink);
+    font-weight: 600;
+}
+
+.btn.np-btn-soft:hover,
+.btn.np-btn-soft:focus {
+    border-color: var(--np-primary);
+    background: var(--np-primary-soft);
+    color: var(--np-primary);
+}
+
+/* ==========================================================================
+   Pagination
+   ========================================================================== */
+.np-pagination-wrap {
+    margin-top: 2rem;
+    display: flex;
+    justify-content: center;
+}
+
+.np-pagination {
+    --bs-pagination-color: var(--np-ink-soft);
+    --bs-pagination-bg: var(--np-surface);
+    --bs-pagination-border-color: var(--np-border);
+    --bs-pagination-hover-color: var(--np-primary);
+    --bs-pagination-hover-bg: var(--np-primary-soft);
+    --bs-pagination-hover-border-color: var(--np-primary);
+    --bs-pagination-focus-color: var(--np-primary);
+    --bs-pagination-focus-bg: var(--np-primary-soft);
+    --bs-pagination-active-color: #fff;
+    --bs-pagination-active-bg: var(--np-primary);
+    --bs-pagination-active-border-color: var(--np-primary);
+    --bs-pagination-disabled-color: var(--np-muted);
+    --bs-pagination-disabled-bg: var(--np-surface);
+    --bs-pagination-disabled-border-color: var(--np-border);
+    gap: 0.25rem;
+    margin-bottom: 0;
+}
+
+.np-pagination .page-link {
+    min-width: 38px;
+    text-align: center;
+    border-radius: 10px;
+    font-size: 0.82rem;
+    font-weight: 500;
+}
+
+.np-pagination .page-item.disabled .page-link {
+    opacity: 0.5;
+}
+
+/* ==========================================================================
+   Markets
    ========================================================================== */
 .np-market-section {
-    margin-top: 2rem;
-    padding-top: 1.5rem;
+    padding-top: 2rem;
     border-top: 1px solid var(--np-border);
 }
 
 .np-fin-summary {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 0.6rem;
+    gap: 0.75rem;
     margin-bottom: 1rem;
 }
 
 .np-fin-tile {
+    padding: 0.75rem 0.9rem;
     background: var(--np-surface);
     border: 1px solid var(--np-border);
     border-radius: var(--np-radius-sm);
-    padding: 0.6rem 0.75rem;
     box-shadow: var(--np-card-shadow);
 }
 
 .np-fin-tile-label {
     display: block;
+    margin-bottom: 0.15rem;
     font-size: 0.58rem;
-    font-weight: 600;
-    letter-spacing: 0.05em;
+    font-weight: 700;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--np-muted);
-    margin-bottom: 0.1rem;
 }
 
 .np-fin-tile-value {
     font-family: var(--font-display);
-    font-size: 1.1rem;
-    font-weight: 500;
+    font-size: 1.15rem;
+    font-weight: 600;
     color: var(--np-ink);
 }
 
 .np-bank-card {
-    padding: 0.75rem;
+    padding: 1rem;
     display: flex;
     flex-direction: column;
 }
 
-.np-bank-card:hover {
-    border-color: var(--np-border-strong);
-}
-
 .np-bank-icon {
-    width: 32px;
-    height: 32px;
-    border-radius: 8px;
+    width: 34px;
+    height: 34px;
+    flex: 0 0 auto;
+    border-radius: 9px;
     background: var(--np-primary-soft);
     color: var(--np-primary);
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 0.85rem;
-    margin-bottom: 0.5rem;
+    font-size: 0.9rem;
 }
 
 .np-bank-name {
-    font-weight: 500;
-    font-size: 0.75rem;
-    color: var(np-ink);
-    margin-bottom: 0.25rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--np-ink);
 }
 
 .np-ticker {
-    font-size: 0.55rem;
-    font-weight: 600;
-    letter-spacing: 0.05em;
+    font-size: 0.56rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--np-muted);
 }
@@ -526,10 +906,10 @@ body.np-body {
     display: inline-flex;
     align-items: center;
     gap: 0.1rem;
-    padding: 0.1rem 0.3rem;
-    border-radius: 10x;
-    font-size: 0.55rem;
-    font-weight: 600;
+    padding: 0.12rem 0.35rem;
+    border-radius: 999px;
+    font-size: 0.56rem;
+    font-weight: 700;
     white-space: nowrap;
 }
 
@@ -540,65 +920,569 @@ body.np-body {
 
 .np-change--down {
     color: var(--np-danger);
-    background: rgba(234, 67, 53, 0.12);
+    background: var(--np-danger-soft);
 }
 
 .np-bank-price {
     font-family: var(--font-display);
-    font-size: 1.2rem;
-    font-weight: 500;
+    font-size: 1.25rem;
+    font-weight: 600;
     color: var(--np-ink);
 }
 
 .np-status-pill {
-    font-size: 0.5rem;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    padding: 0.1rem 0.3rem;
-    border-radius: 10px;
+    padding: 0.12rem 0.35rem;
+    border-radius: 999px;
     border: 1px solid var(--np-border);
     background: var(--np-surface-2);
-    color: var(np-muted);
+    color: var(--np-muted);
+    font-size: 0.52rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
     white-space: nowrap;
 }
 
 .np-status-pill--bull {
-    color: var(--np-success);
-    border-color: rgba(49, 165, 94, 0.3);
+    border-color: transparent;
     background: var(--np-success-soft);
+    color: var(--np-success);
 }
 
 .np-bank-metrics {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 0.4rem 0.6rem;
-    margin-top: 0.5rem;
-    font-size: 0.55rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem 0.6rem;
+    margin-top: 0.75rem;
+    font-size: 0.56rem;
     color: var(--np-muted);
 }
 
 .np-bank-metrics span {
     display: block;
     text-transform: uppercase;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.06em;
 }
 
 .np-bank-metrics strong {
-    color: var(np-ink);
+    color: var(--np-ink-soft);
+    font-weight: 600;
+}
+
+.np-fin-error {
+    grid-column: 1 / -1;
+    padding: 1.25rem;
+    border: 1px dashed var(--np-border);
+    border-radius: var(--np-radius-sm);
+    color: var(--np-muted);
+    font-size: 0.85rem;
+    text-align: center;
+}
+
+/* ==========================================================================
+   Empty / error states, skeletons
+   ========================================================================== */
+.np-empty {
+    padding: 2.5rem 1.5rem;
+    background: var(--np-surface);
+    border: 1px dashed var(--np-border);
+    border-radius: var(--np-radius-card);
+    text-align: center;
+}
+
+.np-empty-icon {
+    width: 50px;
+    height: 50px;
+    margin: 0 auto 1rem;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--np-primary-soft);
+    color: var(--np-primary);
+    font-size: 1.3rem;
+}
+
+.np-empty-title {
+    font-family: var(--font-display);
+    font-size: 1.15rem;
+    font-weight: 600;
+    color: var(--np-ink);
+    margin-bottom: 0.5rem;
+}
+
+.np-empty-text {
+    color: var(--np-muted);
+    font-size: 0.86rem;
+    line-height: 1.55;
+    margin: 0 0 1.25rem;
+}
+
+.np-error-state {
+    padding: 2.5rem 1.5rem;
+    background: var(--np-surface);
+    border: 1px dashed var(--np-border);
+    border-radius: var(--np-radius-card);
+    text-align: center;
+}
+
+.np-error-state .np-empty-text {
+    margin-bottom: 1.25rem;
+}
+
+.np-skeleton-card {
+    padding: 0.75rem;
+}
+
+.np-skeleton {
+    border-radius: 8px;
+    background: linear-gradient(
+        90deg,
+        var(--np-border) 25%,
+        var(--np-surface-2) 37%,
+        var(--np-border) 63%
+    );
+    background-size: 400% 100%;
+    animation: np-shimmer 1.4s ease infinite;
+}
+
+.np-skeleton--media {
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    margin-bottom: 0.85rem;
+}
+
+.np-skeleton--line {
+    height: 0.72rem;
+    margin-bottom: 0.5rem;
+}
+
+@keyframes np-shimmer {
+    from { background-position: 100% 0; }
+    to { background-position: 0 0; }
+}
+
+/* ==========================================================================
+   Footer
+   ========================================================================== */
+.np-footer {
+    margin-top: auto;
+    padding: 3rem 0 1.5rem;
+    background: var(--np-surface-2);
+    border-top: 1px solid var(--np-border);
+}
+
+.np-brand--footer {
+    margin-bottom: 0.25rem;
+}
+
+.np-footer-blurb {
+    max-width: 42ch;
+    margin: 1rem 0 0;
+    color: var(--np-muted);
+    font-size: 0.85rem;
+    line-height: 1.65;
+}
+
+.np-footer-title {
+    margin-bottom: 0.85rem;
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--np-ink-soft);
+}
+
+.np-footer-links {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.np-footer-links a {
+    color: var(--np-muted);
+    font-size: 0.85rem;
+    text-decoration: none;
+}
+
+.np-footer-links a:hover {
+    color: var(--np-primary);
+}
+
+.np-footer-links--plain li {
+    color: var(--np-muted);
+    font-size: 0.85rem;
+}
+
+.np-footer-bottom {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-top: 2.5rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--np-border);
+    color: var(--np-muted);
+    font-size: 0.75rem;
+}
+
+.np-footer-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+/* Live dot */
+.np-live-dot {
+    width: 7px;
+    height: 7px;
+    flex: 0 0 auto;
+    border-radius: 50%;
+    background: var(--np-success);
+    box-shadow: 0 0 0 0 rgba(47, 125, 79, 0.45);
+    animation: np-pulse 2.4s ease-out infinite;
+}
+
+@keyframes np-pulse {
+    0% { box-shadow: 0 0 0 0 rgba(47, 125, 79, 0.45); }
+    70% { box-shadow: 0 0 0 7px rgba(47, 125, 79, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(47, 125, 79, 0); }
+}
+
+/* ==========================================================================
+   Toast
+   ========================================================================== */
+.np-toast {
+    background: var(--np-surface);
+    color: var(--np-ink);
+    border: 1px solid var(--np-border) !important;
+    border-radius: 14px;
+    box-shadow: var(--np-card-shadow-md);
+    overflow: hidden;
+}
+
+.np-toast-icon {
+    width: 38px;
+    height: 38px;
+    flex: 0 0 auto;
+    margin-left: 0.85rem;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--np-primary-soft);
+    color: var(--np-primary);
+    font-size: 0.95rem;
+}
+
+.np-toast[data-type="success"] .np-toast-icon {
+    background: var(--np-success-soft);
+    color: var(--np-success);
+}
+
+.np-toast[data-type="error"] .np-toast-icon {
+    background: var(--np-danger-soft);
+    color: var(--np-danger);
+}
+
+.np-toast .toast-body {
+    color: var(--np-ink);
+    font-size: 0.85rem;
+    padding: 0.75rem 0.75rem;
+}
+
+/* ==========================================================================
+   Article page
+   ========================================================================== */
+.np-breadcrumb {
+    margin: 0.25rem 0 1.5rem;
+}
+
+.np-back-link {
+    color: var(--np-muted);
+    font-size: 0.85rem;
+    text-decoration: none;
+}
+
+.np-back-link:hover {
+    color: var(--np-primary);
+}
+
+.np-article {
+    padding: clamp(1.25rem, 3vw, 2.25rem);
+    background: var(--np-surface);
+    border: 1px solid var(--np-border);
+    border-radius: 20px;
+    box-shadow: var(--np-card-shadow);
+}
+
+.np-article-tags {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+
+.np-source-pill {
+    padding: 0.25rem 0.6rem;
+    border-radius: 999px;
+    border: 1px solid var(--np-border);
+    background: var(--np-surface-2);
+    color: var(--np-ink-soft);
+    font-size: 0.66rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.np-article-title {
+    font-family: var(--font-display);
+    font-size: clamp(1.6rem, 3.4vw, 2.4rem);
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    color: var(--np-ink);
+    margin: 0 0 1rem;
+}
+
+.np-article-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+    color: var(--np-muted);
+    font-size: 0.78rem;
+}
+
+.np-article-figure {
+    margin: 0 0 1.5rem;
+    border-radius: 16px;
+    overflow: hidden;
+    background: var(--np-bg-soft);
+}
+
+.np-article-image {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+}
+
+.np-article-summary {
+    margin-bottom: 1.5rem;
+    padding: 1rem 1.15rem;
+    background: var(--np-surface-2);
+    border: 1px solid var(--np-border);
+    border-left: 3px solid var(--np-primary);
+    border-radius: 12px;
+}
+
+.np-article-summary-label {
+    display: block;
+    margin-bottom: 0.4rem;
+    color: var(--np-primary);
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+
+.np-article-summary p {
+    margin: 0;
+    color: var(--np-ink-soft);
+    font-size: 0.92rem;
+    line-height: 1.65;
+}
+
+.np-article-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+
+.np-article-note {
+    margin: 0;
+    color: var(--np-muted);
+    font-size: 0.75rem;
+}
+
+/* Related stories panel */
+.np-sidebar {
+    padding: 1.25rem;
+    background: var(--np-surface);
+    border: 1px solid var(--np-border);
+    border-radius: 20px;
+    box-shadow: var(--np-card-shadow);
+}
+
+.np-sidebar-title {
+    font-family: var(--font-display);
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--np-ink);
+    margin: 0 0 1rem;
+}
+
+.np-related-card {
+    display: flex;
+    gap: 0.75rem;
+    padding: 0.5rem;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    color: inherit;
+    text-decoration: none;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.np-related-card:hover {
+    background: var(--np-surface-2);
+    border-color: var(--np-border);
+}
+
+.np-related-thumb {
+    width: 76px;
+    height: 58px;
+    flex: 0 0 auto;
+    border-radius: 8px;
+    object-fit: cover;
+    background: var(--np-bg-soft);
+}
+
+.np-related-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: 0;
+}
+
+.np-related-title {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    color: var(--np-ink);
+    font-size: 0.82rem;
     font-weight: 500;
+    line-height: 1.35;
+}
+
+.np-related-meta {
+    color: var(--np-muted);
+    font-size: 0.65rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.np-sidebar-empty {
+    margin: 0;
+    color: var(--np-muted);
+    font-size: 0.82rem;
+}
+
+/* ==========================================================================
+   Error pages
+   ========================================================================== */
+.np-error-page {
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 4rem 1rem;
+    text-align: center;
+}
+
+.np-error-code {
+    font-family: var(--font-display);
+    font-size: 4.5rem;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--np-primary);
+}
+
+.np-error-title {
+    font-family: var(--font-display);
+    font-size: 1.6rem;
+    font-weight: 600;
+    color: var(--np-ink);
+    margin: 1rem 0 0.75rem;
+}
+
+.np-error-text {
+    color: var(--np-muted);
+    margin-bottom: 1.5rem;
+}
+
+/* ==========================================================================
+   Utilities
+   ========================================================================== */
+.np-skip-link {
+    position: absolute;
+    left: -9999px;
+    top: 0;
+    z-index: 1000;
+    padding: 0.5rem 0.85rem;
+    border-radius: 0 0 var(--np-radius-sm) 0;
+    background: var(--np-primary);
+    color: #fff;
+    font-size: 0.78rem;
+    text-decoration: none;
+}
+
+.np-skip-link:focus {
+    left: 0;
 }
 
 /* ==========================================================================
    Responsive
    ========================================================================== */
-@media (max-width: 768px) {
-    .np-stat-grid {
-        grid-template-columns: 1fr;
+@media (max-width: 991.98px) {
+    .np-hero-title {
+        font-size: clamp(1.85rem, 5vw, 2.4rem);
     }
 
-    .np-chips {
-        justify-content: flex-start;
+    .np-stat-grid {
+        margin-top: 0.5rem;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .np-header-nav,
+    .np-header-status {
+        display: none;
+    }
+
+    .np-main {
+        padding-top: 1.25rem;
+    }
+
+    .np-hero {
+        border-radius: 18px;
+    }
+
+    .np-section {
+        margin-top: 2.25rem;
+    }
+
+    .np-section-head {
+        align-items: flex-start;
+    }
+
+    .np-fin-summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .np-footer {
+        padding-top: 2.25rem;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .np-stat-value {
+        font-size: 1.45rem;
     }
 
     .np-fin-summary {
@@ -612,72 +1496,7 @@ body.np-body {
     *::after {
         transition-duration: 0.01ms !important;
         animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
     }
-}
-
-/* ==========================================================================
-   Misc
-   ========================================================================== */
-.np-skip-link {
-    position: absolute;
-    left: -9999px;
-    top: 0;
-    z-index: 1000;
-    background: var(--np-primary);
-    color: #fff;
-    padding: 0.5rem;
-    border-radius: var(--np-radius-sm);
-    font-size: 0.75rem;
-    text-decoration: none;
-}
-
-.np-skip-link:focus {
-    left: 0;
-}
-
-.np-reveal {
-    opacity: 0;
-    transform: translateY(4px);
-    transition: opacity 0.2s ease, transform 0.2s ease;
-}
-
-.np-reveal.revealed {
-    opacity: 1;
-    transform: none;
-}
-
-.np-empty {
-    background: var(--np-surface);
-    border: 1px dashed var(--np-border);
-    border-radius: var(--np-radius-card);
-    padding: 2rem 1.5rem;
-    text-align: center;
-}
-
-.np-empty-icon {
-    width: 48px;
-    height: 48px;
-    margin: 0 auto 1rem;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 1.25rem;
-    color: var(--np-muted);
-    background: var(--np-primary-soft);
-}
-
-.np-empty-title {
-    font-family: var(--font-display);
-    font-size: 1.1rem;
-    font-weight: 500;
-    color: var(np-ink);
-    margin-bottom: 0.5rem;
-}
-
-.np-empty-text {
-    color: var(--np-muted);
-    font-size: 0.85rem;
-    line-height: 1.5;
-    margin: 0;
 }
